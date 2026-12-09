@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "La web remota no recibe acceso a las APIs nativas.",
+  "windows": ["main"],
+  "permissions": []
+}

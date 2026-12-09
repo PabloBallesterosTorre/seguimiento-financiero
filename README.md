@@ -125,3 +125,41 @@ carpeta `.next` y pueden interferir entre sí.
 
 Las nuevas versiones se siguen desarrollando en local (`npm run dev`) y se despliegan haciendo
 `git push` a `main` — Vercel vuelve a construir y desplegar automáticamente en cada push.
+
+## App de escritorio (Windows y Mac)
+
+`desktop/` es un proyecto [Tauri 2](https://tauri.app) que abre
+`https://seguimiento-financiero.vercel.app` en una ventana propia. No lleva datos ni código
+de la web: los datos siguen en Supabase y cada despliegue en Vercel llega a la app sin
+reinstalar. Solo hace falta un instalador nuevo si cambia la propia ventana (icono, nombre,
+tamaño, comportamiento).
+
+Comportamiento:
+
+- Los enlaces a otros sitios se abren en el navegador del sistema.
+- Recuerda el tamaño y la posición de la ventana.
+- Si ya está abierta, volver a lanzarla trae la ventana al frente.
+
+**Compilar los instaladores** (no hace falta Rust en local): en GitHub → Actions →
+*App de escritorio* → *Run workflow*, o sube una etiqueta `desktop-vX.Y.Z`. Al terminar, los
+instaladores están en los *Artifacts* de esa ejecución:
+
+- `seguimiento-financiero-windows`: `.exe` (NSIS) y `.msi`.
+- `seguimiento-financiero-mac`: `.dmg` universal (Intel y Apple Silicon).
+
+Los instaladores no van firmados. En Windows, SmartScreen avisa la primera vez (*Más
+información* → *Ejecutar de todas formas*). En Mac, la primera vez hay que abrirla con clic
+derecho → *Abrir*, o ejecutar `xattr -cr "/Applications/Seguimiento Financiero.app"`.
+
+**Compilar en local** (opcional) requiere Rust y, en Windows, Visual Studio Build Tools con
+"Desarrollo para el escritorio con C++":
+
+```bash
+cd desktop
+npm install
+npm run dev      # abre la ventana
+npm run build    # genera los instaladores en src-tauri/target/release/bundle
+```
+
+El icono sale de `desktop/app-icon.svg`; tras cambiarlo, `npm run icon` regenera
+`src-tauri/icons/`.

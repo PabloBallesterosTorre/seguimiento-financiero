@@ -1,0 +1,57 @@
+name: App de escritorio
+
+# Compila los instaladores de Windows y Mac. Se lanza a mano desde la pestaña Actions
+# o al subir una etiqueta desktop-v* (p. ej. desktop-v0.1.0).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            nombre: windows
+            args: ""
+            bundle: desktop/src-tauri/target/release/bundle
+          - platform: macos-latest
+            nombre: mac
+            args: "--target universal-apple-darwin"
+            bundle: desktop/src-tauri/target/universal-apple-darwin/release/bundle
+    runs-on: ${{ matrix.platform }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.nombre == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - run: npm ci
+
+      - run: npx tauri build ${{ matrix.args }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seguimiento-financiero-${{ matrix.nombre }}
+          path: |
+            ${{ matrix.bundle }}/nsis/*.exe
+            ${{ matrix.bundle }}/msi/*.msi
+            ${{ matrix.bundle }}/dmg/*.dmg
+          if-no-files-found: error
