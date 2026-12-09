@@ -8,6 +8,9 @@ on:
     tags:
       - "desktop-v*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -27,9 +30,9 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -47,7 +50,7 @@ jobs:
 
       - run: npx tauri build ${{ matrix.args }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: seguimiento-financiero-${{ matrix.nombre }}
           path: |
@@ -55,3 +58,14 @@ jobs:
             ${{ matrix.bundle }}/msi/*.msi
             ${{ matrix.bundle }}/dmg/*.dmg
           if-no-files-found: error
+
+      # Con una etiqueta desktop-v*, los instaladores se publican además en una Release
+      # de GitHub, descargable sin iniciar sesión.
+      - if: startsWith(github.ref, 'refs/tags/desktop-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: App de escritorio ${{ github.ref_name }}
+          files: |
+            ${{ matrix.bundle }}/nsis/*.exe
+            ${{ matrix.bundle }}/msi/*.msi
+            ${{ matrix.bundle }}/dmg/*.dmg

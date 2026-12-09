@@ -142,7 +142,8 @@ Comportamiento:
 
 **Compilar los instaladores** (no hace falta Rust en local): en GitHub → Actions →
 *App de escritorio* → *Run workflow*, o sube una etiqueta `desktop-vX.Y.Z`. Al terminar, los
-instaladores están en los *Artifacts* de esa ejecución:
+instaladores están en los *Artifacts* de esa ejecución (hay que tener sesión en GitHub). Con
+etiqueta, además se publican en una *Release* (pestaña Releases), descargable sin sesión:
 
 - `seguimiento-financiero-windows`: `.exe` (NSIS) y `.msi`.
 - `seguimiento-financiero-mac`: `.dmg` universal (Intel y Apple Silicon).
