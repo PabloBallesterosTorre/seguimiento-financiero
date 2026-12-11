@@ -14,6 +14,9 @@ rama `claude/mejoras-ui-2`, un único PR contra `main`, y se despliega.
 | N-01 | Home e Informes | Invertir el orden del selector de ámbito: Todo · Conjunto · Personal | — | Pendiente |
 | N-02 | Home | Mover el selector Sin deuda / Con deuda debajo del selector de ámbito y encima del desplegable de cuentas | — | Pendiente |
 | N-03 | Movimientos | Revisar cómo se tratan los traspasos y los tipos de gasto/ingreso; Pablo no está conforme con el modelo actual | — | En espera de la explicación de Pablo |
+| N-04 | Cuentas | Revisar el planteamiento de la pantalla de Cuentas | — | En espera de la explicación de Pablo |
+| N-05 | Inversión | Revisar el planteamiento de la pantalla de Inversión | — | En espera de la explicación de Pablo |
+| N-06 | Deuda | Revisar el planteamiento de la pantalla de Deuda | — | En espera de la explicación de Pablo |
 
 <!-- Detalle de cada cambio debajo, con una sección "## N-0X — título" por mejora. -->
 
@@ -65,3 +68,14 @@ Opciones comentadas (sin decidir):
 
 Pablo también ha dicho que la pantalla de Movimientos en general no le gusta: recoger el
 resto de cosas cuando las detalle.
+
+## N-04 — Cuentas · N-05 — Inversión · N-06 — Deuda
+
+**Estado: en espera.** Igual que N-03: Pablo va a explicar cómo tiene organizadas sus
+cuentas, su inversión y su deuda para revisar si la app las plantea como a él le sirve.
+No implementar nada hasta tener la explicación. Con ella, proponer qué cambiaría en cada
+pantalla, y decidirlo con Pablo antes de apuntar los cambios como definitivos.
+
+Recordatorio de decisiones ya tomadas (ver `CLAUDE.md`) que solo se reabren si Pablo lo
+pide: el banco es texto libre en `cuentas.banco_nombre`, no hay ajuste ni reconciliación
+de saldo, y la deuda es un modelo único y genérico (tabla `deudas`).
