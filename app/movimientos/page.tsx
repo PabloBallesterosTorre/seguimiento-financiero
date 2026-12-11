@@ -73,9 +73,13 @@ const SELECT_MOVIMIENTO = "*, cuentas!cuenta_id(nombre, banco_nombre), categoria
 export default async function MovimientosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ etiqueta?: string; vista?: string; mes?: string }>;
+  searchParams: Promise<{ etiqueta?: string; vista?: string; mes?: string; limite?: string }>;
 }) {
-  const { etiqueta: etiquetaParam, vista: vistaParam, mes: mesParam } = await searchParams;
+  const { etiqueta: etiquetaParam, vista: vistaParam, mes: mesParam, limite: limiteParam } = await searchParams;
+  // "Ver más": la lista carga los 200 más recientes y cada pulsación añade otros 200.
+  const PASO = 200;
+  const limiteNum = Number(limiteParam);
+  const limite = Number.isFinite(limiteNum) && limiteNum > PASO ? Math.min(Math.floor(limiteNum), 20000) : PASO;
   const supabase = await createClient();
 
   if (vistaParam === "calendario") {
@@ -103,7 +107,7 @@ export default async function MovimientosPage({
   } = await supabase.auth.getUser();
 
   const [
-    { data: movimientos },
+    { data: movimientos, count: totalMovimientos },
     { data: pendientes },
     { data: cuentas },
     { data: categorias },
@@ -118,10 +122,11 @@ export default async function MovimientosPage({
   ] = await Promise.all([
     supabase
       .from("movimientos")
-      .select(SELECT_MOVIMIENTO)
+      .select(SELECT_MOVIMIENTO, { count: "exact" })
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(200),
+      .order("id", { ascending: false })
+      .range(0, Math.min(limite, 1000) - 1),
     // Los pendientes de categorizar se piden aparte y sin el recorte de 200: son la lista
     // de trabajo de esta pantalla, y con el límite quedaban escondidos justo los que más
     // falta hacía repasar. El 2026-09-21 había 110 sin categorizar y la pantalla mostraba
@@ -160,7 +165,19 @@ export default async function MovimientosPage({
   const moneda = config?.moneda_base ?? "EUR";
   const reglasCategorizacion = (reglas ?? []) as ReglaCategorizacion[];
 
-  const recientes = (movimientos ?? []) as unknown as Movimiento[];
+  // Supabase devuelve como mucho 1.000 filas por consulta: más allá se pide por tandas.
+  const masAntiguos: unknown[] = [];
+  for (let desde = 1000; desde < limite && desde < (totalMovimientos ?? 0); desde += 1000) {
+    const { data: tanda } = await supabase
+      .from("movimientos")
+      .select(SELECT_MOVIMIENTO)
+      .order("fecha", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(desde, Math.min(desde + 1000, limite) - 1);
+    masAntiguos.push(...(tanda ?? []));
+  }
+  const recientes = [...(movimientos ?? []), ...masAntiguos] as unknown as Movimiento[];
   const pendientesCrudos = (pendientes ?? []) as unknown as Movimiento[];
   const categorizados = recientes.filter((m) => m.tipo === "traspaso" || m.tipo === "inversion" || m.categoria_id);
 
@@ -445,6 +462,21 @@ export default async function MovimientosPage({
                 mensajeVacio="Todavía no hay movimientos categorizados."
                 {...propsTabla}
               />
+              {(totalMovimientos ?? 0) > recientes.length && (
+                <div className="flex flex-wrap items-center justify-center gap-3 border-t border-border px-4 py-4 text-[13px]">
+                  <span className="text-ink-tertiary">
+                    Viendo los {recientes.length} más recientes de {totalMovimientos}
+                    {recientes.length > 0 && ` (desde el ${recientes[recientes.length - 1].fecha.split("-").reverse().join("/")})`}
+                  </span>
+                  <Link
+                    href={`/movimientos?limite=${limite + PASO}`}
+                    scroll={false}
+                    className="rounded-btn border border-border-strong bg-surface px-4 py-2 font-semibold text-ink-secondary hover:bg-chip"
+                  >
+                    Ver más
+                  </Link>
+                </div>
+              )}
             </div>
           </>
         )}
