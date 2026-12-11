@@ -15,8 +15,9 @@ export default async function DeudasPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: deudas }, config, ordenInicial] = await Promise.all([
+  const [{ data: deudas }, { data: cuentas }, config, ordenInicial] = await Promise.all([
     supabase.from("deudas").select("*").order("created_at", { ascending: true }),
+    supabase.from("cuentas").select("id, nombre, banco_nombre").order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     user ? obtenerOrdenTabla(supabase, user.id, "deudas") : null,
   ]);
@@ -66,10 +67,11 @@ export default async function DeudasPage() {
 
         <AvisosDeudas avisos={avisos} nombrePorDeuda={nombrePorDeuda} />
 
-        <NuevaDeuda action={crearDeuda} />
+        <NuevaDeuda action={crearDeuda} cuentas={cuentas ?? []} />
 
         <DeudasClient
           deudas={deudas ?? []}
+          cuentas={cuentas ?? []}
           moneda={config?.moneda_base ?? "EUR"}
           eliminarDeuda={eliminarDeuda}
           ordenInicial={ordenInicial}

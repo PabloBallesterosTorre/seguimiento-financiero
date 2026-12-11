@@ -260,7 +260,31 @@ export async function eliminarOperacion(formData: FormData) {
   const id = formData.get("id") as string;
   const inversion_id = formData.get("inversion_id") as string;
 
+  const { data: operacion } = await supabase
+    .from("inversion_operaciones")
+    .select("movimiento_id")
+    .eq("id", id)
+    .maybeSingle();
+
   await supabase.from("inversion_operaciones").delete().eq("id", id).throwOnError();
+
+  // Glosario: un movimiento de inversión solo lo es mientras está vinculado. Si se borra la
+  // operación, el movimiento vuelve a ser gasto o ingreso según su signo y queda pendiente
+  // de categorizar.
+  if (operacion?.movimiento_id) {
+    const { data: mov } = await supabase
+      .from("movimientos")
+      .select("importe, tipo")
+      .eq("id", operacion.movimiento_id)
+      .maybeSingle();
+    if (mov?.tipo === "inversion") {
+      await supabase
+        .from("movimientos")
+        .update({ tipo: Number(mov.importe) < 0 ? "gasto" : "ingreso", categoria_id: null })
+        .eq("id", operacion.movimiento_id)
+        .throwOnError();
+    }
+  }
 
   // No se borra la valoración que aquella operación pudiera haber generado: es un dato
   // de mercado observado, sigue siendo cierto aunque la operación se anule.
@@ -311,6 +335,14 @@ export async function asignarMovimientoAInversion(formData: FormData) {
       movimiento_id,
       origen: "manual",
     })
+    .throwOnError();
+
+  // Glosario: la aportación o el rescate no es gasto ni ingreso. El movimiento pasa a tipo
+  // inversión, sin categoría, y queda vinculado a la posición por la operación.
+  await supabase
+    .from("movimientos")
+    .update({ tipo: "inversion", categoria_id: null, traspaso_sugerido_cuenta_id: null })
+    .eq("id", movimiento_id)
     .throwOnError();
 
   await refrescarInversion(supabase, inversion_id, { fecha: movimiento.fecha, precio });

@@ -3,6 +3,7 @@
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { CategoriaCelda } from "./CategoriaCelda";
 import { MarcarComoTraspaso } from "./MarcarComoTraspaso";
+import { TraspasoSugerido } from "./TraspasoSugerido";
 import { AsignarAInversion, type InversionOption } from "./AsignarAInversion";
 import { EtiquetasCelda, type EtiquetaOption } from "./EtiquetasCelda";
 import { RepartirEnMeses } from "./RepartirEnMeses";
@@ -41,7 +42,14 @@ export type MovimientoFila = {
   prorrateo_meses?: number | null;
   // Tanda 18: inmueble al que está vinculado.
   inmueble_id?: string | null;
+  // Glosario: recomendación de traspaso por IBAN (nombre de la cuenta propia reconocida).
+  traspaso_sugerido_cuenta_id?: string | null;
+  traspasoSugeridoCuenta?: string | null;
+  // Cuentas de la misma propiedad con las que se puede marcar como traspaso.
+  cuentasTraspaso?: { id: string; label: string }[];
 };
+
+type Resultado = { ok: boolean; error?: string } | void;
 
 export function MovimientosTabla({
   tablaKey,
@@ -58,6 +66,9 @@ export function MovimientosTabla({
   actualizarProrrateo,
   actualizarCategoriaMovimiento,
   vincularComoTraspaso,
+  marcarComoTraspasoConCuenta,
+  aceptarTraspasoSugerido,
+  descartarTraspasoSugerido,
   eliminarTraspaso,
   eliminarMovimiento,
   asignarMovimientoAInversion,
@@ -75,7 +86,10 @@ export function MovimientosTabla({
   alternarEtiqueta: (movimientoId: string, etiquetaId: string, poner: boolean) => Promise<void>;
   actualizarProrrateo: (movimientoId: string, meses: number | null) => Promise<void>;
   actualizarCategoriaMovimiento: (formData: FormData) => void;
-  vincularComoTraspaso: (formData: FormData) => void;
+  vincularComoTraspaso: (formData: FormData) => Promise<Resultado>;
+  marcarComoTraspasoConCuenta?: (formData: FormData) => Promise<Resultado>;
+  aceptarTraspasoSugerido?: (formData: FormData) => Promise<Resultado>;
+  descartarTraspasoSugerido?: (formData: FormData) => Promise<void>;
   eliminarTraspaso: (formData: FormData) => void;
   eliminarMovimiento: (formData: FormData) => void;
   asignarMovimientoAInversion: (formData: FormData) => void;
@@ -84,9 +98,9 @@ export function MovimientosTabla({
   const { orden, toggle } = useOrdenTabla(tablaKey, ordenInicial);
 
   // Neto de lo que se muestra, para el pie de la tabla.
-  const hayTraspasos = movimientos.some((m) => m.tipo === "traspaso");
+  const hayTraspasos = movimientos.some((m) => m.tipo === "traspaso" || m.tipo === "inversion");
   const neto = movimientos
-    .filter((m) => m.tipo !== "traspaso")
+    .filter((m) => m.tipo !== "traspaso" && m.tipo !== "inversion")
     .reduce((suma, m) => suma + Number(m.importe), 0);
 
   const filasOrdenadas = ordenarFilas(movimientos, orden, {
@@ -125,6 +139,9 @@ export function MovimientosTabla({
             actualizarProrrateo={actualizarProrrateo}
             actualizarCategoriaMovimiento={actualizarCategoriaMovimiento}
             vincularComoTraspaso={vincularComoTraspaso}
+            marcarComoTraspasoConCuenta={marcarComoTraspasoConCuenta}
+            aceptarTraspasoSugerido={aceptarTraspasoSugerido}
+            descartarTraspasoSugerido={descartarTraspasoSugerido}
             eliminarTraspaso={eliminarTraspaso}
             eliminarMovimiento={eliminarMovimiento}
             asignarMovimientoAInversion={asignarMovimientoAInversion}
@@ -146,7 +163,9 @@ export function MovimientosTabla({
           <tr className="border-t-2 border-border-strong bg-chip/60">
             <td colSpan={4} className="px-4 py-3 text-[13px] font-semibold text-ink">
               Neto de {filasOrdenadas.length} {filasOrdenadas.length === 1 ? "movimiento" : "movimientos"}
-              {hayTraspasos && <span className="ml-1.5 font-normal text-ink-tertiary">(sin contar traspasos)</span>}
+              {hayTraspasos && (
+                <span className="ml-1.5 font-normal text-ink-tertiary">(sin contar traspasos ni inversión)</span>
+              )}
             </td>
             <td className="whitespace-nowrap px-4 py-3 text-right font-sora text-base font-bold tabular-nums text-ink">
               {neto >= 0 ? "+" : "−"}
@@ -173,6 +192,9 @@ function FilaMovimiento({
   actualizarProrrateo,
   actualizarCategoriaMovimiento,
   vincularComoTraspaso,
+  marcarComoTraspasoConCuenta,
+  aceptarTraspasoSugerido,
+  descartarTraspasoSugerido,
   eliminarTraspaso,
   eliminarMovimiento,
   asignarMovimientoAInversion,
@@ -187,12 +209,16 @@ function FilaMovimiento({
   alternarEtiqueta: (movimientoId: string, etiquetaId: string, poner: boolean) => Promise<void>;
   actualizarProrrateo: (movimientoId: string, meses: number | null) => Promise<void>;
   actualizarCategoriaMovimiento: (formData: FormData) => void;
-  vincularComoTraspaso: (formData: FormData) => void;
+  vincularComoTraspaso: (formData: FormData) => Promise<Resultado>;
+  marcarComoTraspasoConCuenta?: (formData: FormData) => Promise<Resultado>;
+  aceptarTraspasoSugerido?: (formData: FormData) => Promise<Resultado>;
+  descartarTraspasoSugerido?: (formData: FormData) => Promise<void>;
   eliminarTraspaso: (formData: FormData) => void;
   eliminarMovimiento: (formData: FormData) => void;
   asignarMovimientoAInversion: (formData: FormData) => void;
 }) {
   const esTraspaso = mov.tipo === "traspaso";
+  const esInversion = mov.tipo === "inversion";
 
   return (
     <tr className="group border-t border-border">
@@ -207,6 +233,11 @@ function FilaMovimiento({
             Traspaso
           </span>
         )}
+        {esInversion && (
+          <span className="ml-2 rounded-full bg-chip px-2 py-0.5 text-xs font-medium text-ink-secondary">
+            {Number(mov.importe) < 0 ? "Aportación" : "Rescate"}
+          </span>
+        )}
         <EtiquetasCelda
           movimientoId={mov.id}
           etiquetaIds={mov.etiquetaIds}
@@ -215,34 +246,54 @@ function FilaMovimiento({
         />
       </td>
       <td className="px-4 py-3.5">
-        {/* Un traspaso también lleva categoría: cuando se miran los informes de una sola de
-            las dos cuentas, esa pata cuenta como gasto o ingreso real y aparece en ella. */}
-        <CategoriaCelda
-          movimientoId={mov.id}
-          descripcion={mov.descripcion}
-          categoriaId={mov.categoria_id}
-          categorias={categoriasOrdenadas}
-          action={actualizarCategoriaMovimiento}
-          sugeridaId={mov.sugeridaId}
-        />
-        {!esTraspaso && (
+        {/* Glosario: los traspasos y las aportaciones/rescates de inversión no se
+            categorizan nunca; en su lugar se dice qué son. */}
+        {esTraspaso ? (
+          <span className="text-xs text-ink-tertiary">Traspaso entre cuentas propias</span>
+        ) : esInversion ? (
+          <span className="text-xs text-ink-tertiary">
+            {mov.inversionAsignada
+              ? `${Number(mov.importe) < 0 ? "Aportación a" : "Rescate de"} ${mov.inversionAsignada}`
+              : "Inversión"}
+          </span>
+        ) : (
+          <CategoriaCelda
+            movimientoId={mov.id}
+            descripcion={mov.descripcion}
+            categoriaId={mov.categoria_id}
+            categorias={categoriasOrdenadas}
+            action={actualizarCategoriaMovimiento}
+            sugeridaId={mov.sugeridaId}
+          />
+        )}
+        {!esTraspaso && !esInversion && mov.traspaso_sugerido_cuenta_id && aceptarTraspasoSugerido && descartarTraspasoSugerido && (
+          <TraspasoSugerido
+            movimientoId={mov.id}
+            cuenta={mov.traspasoSugeridoCuenta ?? "una cuenta propia"}
+            aceptar={aceptarTraspasoSugerido}
+            descartar={descartarTraspasoSugerido}
+          />
+        )}
+        {!esTraspaso && !esInversion && (
           <MarcarComoTraspaso
             movimientoId={mov.id}
             candidatos={mov.candidatosTraspaso.map((c) => ({
               id: c.id,
               label: `${c.cuenta ? `${c.cuenta.banco_nombre} — ${c.cuenta.nombre}` : "?"} · ${c.fecha} · ${formatEUR(c.importe)}`,
             }))}
+            cuentas={mov.cuentasTraspaso ?? []}
             action={vincularComoTraspaso}
+            actionCuenta={marcarComoTraspasoConCuenta}
           />
         )}
-        {!esTraspaso && (
+        {!esTraspaso && !esInversion && (
           <RepartirEnMeses
             movimientoId={mov.id}
             meses={mov.prorrateo_meses ?? null}
             action={actualizarProrrateo}
           />
         )}
-        {!esTraspaso && (
+        {!esTraspaso && !esInversion && (
           <InmuebleCelda
             movimientoId={mov.id}
             inmuebleId={mov.inmueble_id ?? null}
@@ -250,7 +301,7 @@ function FilaMovimiento({
             action={actualizarInmueble}
           />
         )}
-        {mov.esAporteInversion && (
+        {mov.esAporteInversion && !esInversion && (
           <AsignarAInversion
             movimientoId={mov.id}
             inversiones={inversiones}

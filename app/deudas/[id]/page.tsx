@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
-import { eliminarAmortizacionExtra, marcarAmortizacionAplicada, registrarAmortizacionExtra } from "../actions";
+import { cambiarCuentaPagoDeuda, eliminarAmortizacionExtra, marcarAmortizacionAplicada, registrarAmortizacionExtra } from "../actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { CuadroAmortizacion } from "./CuadroAmortizacion";
 import { RegistrarAmortizacion } from "./RegistrarAmortizacion";
 import { simularAmortizacion } from "@/lib/amortizacion";
 import { obtenerConfiguracion } from "@/lib/configuracion";
 import { formatMoneda } from "@/lib/formato";
-import { cardClass, tableWrapClass, rowDelClass } from "@/components/formStyles";
+import { cardClass, tableWrapClass, rowDelClass, inputClass } from "@/components/formStyles";
 
 function formatFecha(value: string) {
   return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(new Date(value));
@@ -35,12 +35,13 @@ export default async function DeudaDetallePage({ params }: { params: Promise<{ i
   const { data: deuda } = await supabase.from("deudas").select("*").eq("id", id).single();
   if (!deuda) notFound();
 
-  const [{ data: categoriaPago }, { data: amortizacionesExtra }, config] = await Promise.all([
+  const [{ data: categoriaPago }, { data: amortizacionesExtra }, config, { data: cuentas }] = await Promise.all([
     deuda.categoria_id
       ? supabase.from("categorias").select("nombre").eq("id", deuda.categoria_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("amortizaciones_extra").select("*").eq("deuda_id", id).order("fecha", { ascending: false }),
     user ? obtenerConfiguracion(supabase, user.id) : null,
+    supabase.from("cuentas").select("id, nombre, banco_nombre").order("nombre"),
   ]);
 
   const formatEUR = (v: number) => formatMoneda(v, config?.moneda_base ?? "EUR");
@@ -84,6 +85,22 @@ export default async function DeudaDetallePage({ params }: { params: Promise<{ i
           />
           <InfoCard label="Capital inicial" value={formatEUR(Number(deuda.capital_inicial))} />
         </div>
+
+        <form action={cambiarCuentaPagoDeuda} className="flex flex-wrap items-center gap-2 text-xs text-ink-tertiary">
+          <input type="hidden" name="id" value={deuda.id} />
+          <label htmlFor="cuenta_pago">Cuenta de pago:</label>
+          <select id="cuenta_pago" name="cuenta_id" defaultValue={deuda.cuenta_id ?? ""} className={`${inputClass} !w-auto !py-1.5 text-xs`}>
+            <option value="">Sin cuenta de pago</option>
+            {(cuentas ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="font-semibold text-accent hover:underline">
+            Guardar
+          </button>
+        </form>
 
         {categoriaPago && (
           <p className="text-xs text-ink-tertiary">

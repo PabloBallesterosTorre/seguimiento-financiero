@@ -138,7 +138,7 @@ const secciones: Seccion[] = [
     hijos: [
       { href: "/cuentas", label: "Cuentas" },
       { href: "/inversiones", label: "Inversión" },
-      { href: "/inmuebles", label: "Inmuebles" },
+      { href: "/inmuebles", label: "Activos" },
       { href: "/deudas", label: "Deuda" },
     ],
   },

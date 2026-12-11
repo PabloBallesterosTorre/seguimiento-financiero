@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { reconstruirSaldo } from "@/lib/saldos";
+import { normalizarIbanOpcional, validarCuenta } from "@/lib/cuentas";
 
 // Datos descriptivos de la cuenta. Deliberadamente NO incluye el saldo: editar una
 // cuenta (para corregir el nombre, añadir el IBAN o marcarla como remunerada) no debe
@@ -14,29 +15,40 @@ function leerCamposCuenta(formData: FormData) {
   const es_remunerada = formData.get("es_remunerada") === "on";
   const tipoInteresRaw = formData.get("tipo_interes") as string;
   const periodicidadRaw = formData.get("periodicidad_pago_interes") as string;
-
-  const ibanRaw = formData.get("iban") as string;
+  const ambito = (formData.get("ambito") as string) || "personal";
+  const sin_iban = formData.get("sin_iban") === "on";
+  const otroPropietario = ((formData.get("otro_propietario") as string) ?? "").trim();
 
   return {
     banco_nombre: formData.get("banco") as string,
     nombre: formData.get("nombre") as string,
     tipo: formData.get("tipo") as string,
-    ambito: (formData.get("ambito") as string) || "personal",
-    iban: ibanRaw ? ibanRaw.replace(/\s+/g, "").toUpperCase() : null,
+    ambito,
+    // Sin IBAN propio no se guarda ninguno, aunque el campo traiga algo escrito.
+    iban: sin_iban ? null : normalizarIbanOpcional(formData.get("iban") as string),
+    sin_iban,
+    // El otro propietario solo tiene sentido en una conjunta (glosario, punto 7).
+    otro_propietario: ambito === "conjunto" && otroPropietario ? otroPropietario : null,
     es_remunerada,
     tipo_interes: es_remunerada && tipoInteresRaw ? Number(tipoInteresRaw) : null,
     periodicidad_pago_interes: es_remunerada && periodicidadRaw ? periodicidadRaw : null,
   };
 }
 
-export async function crearCuenta(formData: FormData) {
+export type ResultadoCuenta = { ok: true } | { ok: false; error: string };
+
+export async function crearCuenta(formData: FormData): Promise<ResultadoCuenta> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "No autenticado." };
+
+  const campos = leerCamposCuenta(formData);
+  const error = validarCuenta(campos);
+  if (error) return { ok: false, error };
 
   // El saldo tecleado al dar de alta la cuenta es su saldo ANTES del primer movimiento
   // que se registre: se guarda en las dos columnas porque, sin movimientos todavía,
@@ -48,7 +60,7 @@ export async function crearCuenta(formData: FormData) {
     .from("cuentas")
     .insert({
       usuario_id: user.id,
-      ...leerCamposCuenta(formData),
+      ...campos,
       saldo_inicial: saldoInicial,
       saldo_actual: saldoInicial,
       moneda: "EUR",
@@ -58,16 +70,23 @@ export async function crearCuenta(formData: FormData) {
 
   revalidatePath("/cuentas");
   revalidatePath("/home");
+  return { ok: true };
 }
 
-export async function actualizarCuenta(formData: FormData) {
+export async function actualizarCuenta(formData: FormData): Promise<ResultadoCuenta> {
   const supabase = await createClient();
   const id = formData.get("id") as string;
 
-  await supabase.from("cuentas").update(leerCamposCuenta(formData)).eq("id", id).throwOnError();
+  const campos = leerCamposCuenta(formData);
+  const error = validarCuenta(campos);
+  if (error) return { ok: false, error };
+
+  await supabase.from("cuentas").update(campos).eq("id", id).throwOnError();
 
   revalidatePath("/cuentas");
   revalidatePath("/home");
+  revalidatePath("/movimientos");
+  return { ok: true };
 }
 
 // Reconstruye el saldo de una cuenta a partir de su saldo inicial más todos sus

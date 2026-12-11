@@ -6,6 +6,8 @@ import { ConfirmForm } from "@/components/ConfirmForm";
 import { formatMonedaTabla, formatPorcentaje } from "@/lib/formato";
 import { ordenarFilas, type OrdenTabla } from "@/lib/ordenTabla";
 import { useOrdenTabla, ThOrdenable } from "@/components/OrdenTabla";
+import { camposPendientesCuenta } from "@/lib/cuentas";
+import { formatearIban } from "@/lib/iban";
 
 type Cuenta = {
   id: string;
@@ -15,6 +17,8 @@ type Cuenta = {
   ambito?: string;
   saldo_actual: number;
   iban: string | null;
+  sin_iban?: boolean;
+  otro_propietario?: string | null;
   es_remunerada: boolean;
   tipo_interes: number | null;
   periodicidad_pago_interes: string | null;
@@ -36,8 +40,8 @@ export function CuentasClient({
 }: {
   cuentas: Cuenta[];
   moneda: string;
-  crearCuenta: (formData: FormData) => void;
-  actualizarCuenta: (formData: FormData) => void;
+  crearCuenta: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
+  actualizarCuenta: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   eliminarCuenta: (formData: FormData) => void;
   recalcularSaldoCuenta: (formData: FormData) => void;
   alternarExclusionInformes: (formData: FormData) => void;
@@ -54,11 +58,28 @@ export function CuentasClient({
     banco: (c) => c.banco_nombre,
     cuenta: (c) => c.nombre,
     tipo: (c) => c.tipo,
+    propiedad: (c) => c.ambito ?? "personal",
     remunerada: (c) => (c.es_remunerada ? Number(c.tipo_interes ?? 0) : null),
     saldo: (c) => Number(c.saldo_actual),
   });
 
   const cuentasDescuadradas = cuentas.filter((c) => desfases[c.id]);
+  // Cuentas dadas de alta antes de las reglas del glosario (IBAN obligatorio, otro
+  // propietario en las conjuntas…). No se bloquean: se avisa hasta que se completen.
+  const fichasIncompletas = cuentas
+    .map((c) => ({
+      cuenta: c,
+      pendientes: camposPendientesCuenta({
+        tipo: c.tipo,
+        ambito: c.ambito ?? "personal",
+        iban: c.iban,
+        sin_iban: c.sin_iban ?? false,
+        otro_propietario: c.otro_propietario ?? null,
+        es_remunerada: c.es_remunerada,
+        tipo_interes: c.tipo_interes,
+      }),
+    }))
+    .filter((f) => f.pendientes.length > 0);
   const totalIncluidas = cuentas.filter((c) => !excluidas.has(c.id)).reduce((s, c) => s + Number(c.saldo_actual), 0);
   const totalTodas = cuentas.reduce((s, c) => s + Number(c.saldo_actual), 0);
 
@@ -105,6 +126,37 @@ export function CuentasClient({
         </div>
       )}
 
+      {fichasIncompletas.length > 0 && (
+        <div className="rounded-card border border-forecast/30 bg-forecast/10 p-5">
+          <p className="text-sm font-semibold text-ink">
+            {fichasIncompletas.length === 1
+              ? "Una cuenta tiene la ficha incompleta"
+              : `${fichasIncompletas.length} cuentas tienen la ficha incompleta`}
+          </p>
+          <p className="mt-1.5 text-[13px] text-ink-secondary">
+            Sin el IBAN la app no puede reconocer los traspasos entre tus cuentas, y una cuenta
+            conjunta necesita el nombre del otro propietario.
+          </p>
+          <ul className="mt-3 space-y-1.5 text-[13px]">
+            {fichasIncompletas.map(({ cuenta, pendientes }) => (
+              <li key={cuenta.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-semibold text-ink">
+                  {cuenta.banco_nombre} — {cuenta.nombre}
+                </span>
+                <span className="text-ink-secondary">falta: {pendientes.join(", ")}</span>
+                <button
+                  type="button"
+                  onClick={() => setAbierto(cuenta.id)}
+                  className="font-semibold text-accent hover:underline"
+                >
+                  Completar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {abierto === "nueva" ? (
         <div className="rounded-card border border-border bg-surface p-7 shadow-card">
           <div className="mb-5 flex items-center justify-between">
@@ -132,6 +184,7 @@ export function CuentasClient({
               <ThOrdenable columna="banco" orden={orden} onToggle={toggle}>Banco</ThOrdenable>
               <ThOrdenable columna="cuenta" orden={orden} onToggle={toggle}>Cuenta</ThOrdenable>
               <ThOrdenable columna="tipo" orden={orden} onToggle={toggle}>Tipo</ThOrdenable>
+              <ThOrdenable columna="propiedad" orden={orden} onToggle={toggle}>Propiedad</ThOrdenable>
               <ThOrdenable columna="remunerada" orden={orden} onToggle={toggle}>Remunerada</ThOrdenable>
               <ThOrdenable columna="saldo" orden={orden} onToggle={toggle} align="right">Saldo</ThOrdenable>
               <th className="px-4 py-3"></th>
@@ -155,9 +208,27 @@ export function CuentasClient({
                         </span>
                       )}
                     </div>
-                    {cuenta.iban && <div className="text-xs text-faint">{cuenta.iban}</div>}
+                    {cuenta.iban ? (
+                      <div className="text-xs text-faint">{formatearIban(cuenta.iban)}</div>
+                    ) : cuenta.sin_iban ? (
+                      <div className="text-xs text-faint">Sin IBAN propio</div>
+                    ) : null}
                   </td>
-                  <td className="px-4 py-3.5 capitalize text-ink-secondary">{cuenta.tipo}</td>
+                  <td className="px-4 py-3.5 text-ink-secondary">
+                    {cuenta.tipo === "ahorro" ? "Ahorro" : cuenta.tipo === "corriente" ? "Corriente" : cuenta.tipo}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink-secondary">
+                    {(cuenta.ambito ?? "personal") === "conjunto" ? (
+                      <>
+                        Conjunta
+                        {cuenta.otro_propietario && (
+                          <div className="text-xs text-faint">con {cuenta.otro_propietario}</div>
+                        )}
+                      </>
+                    ) : (
+                      "Personal"
+                    )}
+                  </td>
                   <td className="px-4 py-3.5 text-ink-secondary">
                     {cuenta.es_remunerada && cuenta.tipo_interes !== null ? (
                       <span className="tabular-nums">{formatPorcentaje(Number(cuenta.tipo_interes), { decimales: 2 })}</span>
@@ -207,7 +278,7 @@ export function CuentasClient({
                 </tr>
                 {abierto === cuenta.id && (
                   <tr className="border-t border-border bg-page">
-                    <td colSpan={6} className="px-4 py-5">
+                    <td colSpan={7} className="px-4 py-5">
                       <CuentaForm
                         cuenta={cuenta}
                         action={actualizarCuenta}
@@ -220,7 +291,7 @@ export function CuentasClient({
             ))}
             {cuentas.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-ink-tertiary">
+                <td colSpan={7} className="px-4 py-6 text-center text-ink-tertiary">
                   Todavía no has dado de alta ninguna cuenta.
                 </td>
               </tr>
@@ -229,7 +300,7 @@ export function CuentasClient({
           {cuentas.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-border-strong bg-chip/60">
-                <td colSpan={4} className="px-4 py-3 text-[13px] font-semibold text-ink">
+                <td colSpan={5} className="px-4 py-3 text-[13px] font-semibold text-ink">
                   Total
                   {totalIncluidas !== totalTodas && (
                     <span className="ml-1.5 font-normal text-ink-tertiary">

@@ -5,7 +5,7 @@ import { obtenerConfiguracion } from "@/lib/configuracion";
 import { formatMonedaTabla as formatMoneda, formatPorcentaje } from "@/lib/formato";
 import { estadoHipoteca, etiquetaUso, rendimientoInmueble, revalorizacion, valorTuParte } from "@/lib/inmuebles";
 import { crearInmueble } from "./actions";
-import { NuevoInmueble } from "./InmuebleForm";
+import { NuevoInmueble, etiquetaTipoActivo } from "./InmuebleForm";
 import { inicioVentana, movimientosPorInmueble } from "./datos";
 
 function Kpi({ label, valor, nota, tono }: { label: string; valor: string; nota?: string; tono?: "danger" | "success" }) {
@@ -40,7 +40,10 @@ export default async function InmueblesPage() {
   const moneda = config?.moneda_base ?? "EUR";
   const formatEUR = (v: number) => formatMoneda(v, moneda);
   const hoy = new Date().toISOString().slice(0, 10);
-  const lista = inmuebles ?? [];
+  const todos = inmuebles ?? [];
+  // Glosario: un activo vendido pasa al histórico con valor 0 y deja de contar.
+  const lista = todos.filter((i) => !i.fecha_venta);
+  const vendidos = todos.filter((i) => i.fecha_venta);
   const deudaPorId = new Map((deudas ?? []).map((d) => [d.id as string, d]));
 
   const movimientos = await movimientosPorInmueble(
@@ -84,12 +87,12 @@ export default async function InmueblesPage() {
     <>
       <Nav />
       <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-10">
-        <h1 className="font-sora text-[26px] font-bold text-ink">Inmuebles</h1>
+        <h1 className="font-sora text-[26px] font-bold text-ink">Activos</h1>
 
         {lista.length > 0 && (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Kpi label="Valor (tu parte)" valor={formatEUR(totalValor)} />
-            <Kpi label="Hipotecas pendientes" valor={formatEUR(totalHipoteca)} />
+            <Kpi label="Deuda vinculada pendiente" valor={formatEUR(totalHipoteca)} />
             <Kpi
               label="Capital propio"
               valor={formatEUR(totalValor - totalHipoteca)}
@@ -109,8 +112,8 @@ export default async function InmueblesPage() {
 
         {lista.length === 0 ? (
           <div className="rounded-card border border-border bg-surface p-7 text-sm text-ink-tertiary shadow-card">
-            Todavía no hay inmuebles. Da de alta uno con su valor estimado y, si tiene hipoteca, enlázala con tu deuda:
-            sumará al patrimonio con deuda y verás cuánto te deja o te cuesta cada mes.
+            Todavía no hay activos. Da de alta una vivienda, un coche, una moto o un garaje con su valor estimado y, si
+            se compró con una deuda, enlázala: sumará al patrimonio y verás cuánto te deja o te cuesta cada mes.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -124,7 +127,8 @@ export default async function InmueblesPage() {
                   <div>
                     <h2 className="font-sora text-base font-semibold text-ink">{i.nombre}</h2>
                     <p className="text-xs text-ink-tertiary">
-                      {etiquetaUso(i.uso)}
+                      {etiquetaTipoActivo(i.tipo_activo)}
+                      {(i.tipo_activo ?? "vivienda") === "vivienda" && ` · ${etiquetaUso(i.uso)}`}
                       {Number(i.porcentaje_propiedad) < 100 && ` · tu parte ${formatPorcentaje(Number(i.porcentaje_propiedad), { decimales: 0 })}`}
                       {i.ambito === "conjunto" && " · conjunto"}
                     </p>
@@ -133,7 +137,7 @@ export default async function InmueblesPage() {
                 </div>
                 <dl className="mt-4 grid grid-cols-3 gap-3 text-[13px]">
                   <div>
-                    <dt className="text-[11px] text-ink-tertiary">Hipoteca</dt>
+                    <dt className="text-[11px] text-ink-tertiary">Deuda</dt>
                     <dd className="font-semibold text-ink">{hipoteca ? formatEUR(hipoteca.pendiente) : "—"}</dd>
                   </div>
                   <div>
@@ -159,6 +163,25 @@ export default async function InmueblesPage() {
               </Link>
             ))}
           </div>
+        )}
+
+        {vendidos.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="font-sora text-base font-semibold text-ink-secondary">Histórico (vendidos)</h2>
+            <ul className="divide-y divide-border rounded-card border border-border bg-surface text-sm shadow-card">
+              {vendidos.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+                  <Link href={`/inmuebles/${i.id}`} className="font-semibold text-accent hover:underline">
+                    {i.nombre}
+                  </Link>
+                  <span className="text-xs text-ink-tertiary">
+                    {etiquetaTipoActivo(i.tipo_activo)} · vendido el {String(i.fecha_venta).split("-").reverse().join("/")}
+                    {i.precio_venta !== null && ` por ${formatEUR(Number(i.precio_venta))}`} · valor actual {formatEUR(0)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </main>
     </>

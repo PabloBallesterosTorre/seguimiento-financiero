@@ -72,7 +72,8 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
     precio_compra: inmueble.precio_compra === null ? null : Number(inmueble.precio_compra),
     gastos_compra: Number(inmueble.gastos_compra ?? 0),
   };
-  const valor = valorTuParte(base);
+  // Glosario: un activo vendido vale 0 y deja de sumar.
+  const valor = inmueble.fecha_venta ? 0 : valorTuParte(base);
   const coste = costeTuParte(base);
   const reval = revalorizacion(base);
   const parcial = base.porcentaje_propiedad < 100;
@@ -118,6 +119,9 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
     fianza: inmueble.fianza === null ? null : Number(inmueble.fianza),
     ambito: inmueble.ambito,
     notas: inmueble.notas,
+    tipo_activo: inmueble.tipo_activo ?? "vivienda",
+    fecha_venta: inmueble.fecha_venta ?? null,
+    precio_venta: inmueble.precio_venta === null || inmueble.precio_venta === undefined ? null : Number(inmueble.precio_venta),
   };
 
   return (
@@ -135,7 +139,7 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
             </p>
           </div>
           <Link href="/inmuebles" className="text-sm font-semibold text-ink-tertiary hover:text-ink">
-            ← Volver a inmuebles
+            ← Volver a activos
           </Link>
         </div>
 

@@ -23,7 +23,7 @@ import { mesDe, type OpcionesMesFinanciero } from "@/lib/mesFinanciero";
 import { importarMovimientos, importarTraspasos, type FilaImportar } from "./actions";
 import { formatMoneda } from "@/lib/formato";
 
-type Cuenta = { id: string; nombre: string; banco_nombre: string; iban: string | null };
+type Cuenta = { id: string; nombre: string; banco_nombre: string; iban: string | null; ambito?: string | null };
 type InversionConocida = { id: string; nombre: string; isin: string | null };
 type MovimientoExistente = { cuenta_id: string; fecha: string; importe: number; descripcion: string };
 type FilaPrevia = FilaImportar & {
@@ -32,6 +32,9 @@ type FilaPrevia = FilaImportar & {
   motivoInvalido: string | null;
   esTraspaso: boolean;
   cuentaContraparteId: string | null;
+  // Glosario: cuenta propia (misma propiedad) cuyo IBAN coincide con la contraparte. Solo
+  // es una recomendación; el traspaso lo decide el usuario después en Movimientos.
+  traspasoRecomendadoId: string | null;
   esDuplicado: boolean;
   incluirDuplicado: boolean;
   omitidaPorFechaCorte: boolean;
@@ -171,7 +174,9 @@ export function ImportarCSV({
 
   const cabeceras = filasCSV[filaCabecera - 1] ?? [];
   const filasDatos = filasCSV.slice(filaCabecera);
-  const cuentasContraparte = cuentas.filter((c) => c.id !== cuentaId);
+  // Glosario: solo hay traspaso entre cuentas de la misma propiedad.
+  const ambitoCuenta = cuentas.find((c) => c.id === cuentaId)?.ambito ?? "personal";
+  const cuentasContraparte = cuentas.filter((c) => c.id !== cuentaId && (c.ambito ?? "personal") === ambitoCuenta);
 
   const idxFiltro = cabeceras.indexOf(colFiltro);
   const valoresColumnaFiltro = useMemo(() => {
@@ -392,16 +397,13 @@ export function ImportarCSV({
       const sugerida = valida ? sugerirCategoria(descripcion, reglas) : null;
       const categoria_id = sugerida && categorias.some((c) => c.id === sugerida) ? sugerida : null;
 
-      let esTraspaso = false;
-      let cuentaContraparteId: string | null = null;
-      if (valida && idxIban >= 0) {
-        const ibanFila = normalizarIban(fila[idxIban] ?? "");
-        const contraparteId = ibanFila ? ibansPropios.get(ibanFila) : undefined;
-        if (contraparteId) {
-          esTraspaso = true;
-          cuentaContraparteId = contraparteId;
-        }
-      }
+      // Glosario: que el IBAN coincida con una cuenta propia solo RECOMIENDA el traspaso.
+      // El movimiento entra como gasto/ingreso sin categoría y el usuario lo acepta o no.
+      const esTraspaso = false;
+      const cuentaContraparteId: string | null = null;
+      let traspasoRecomendadoId: string | null = null;
+      const ibanContraparte = valida && idxIban >= 0 ? normalizarIban(fila[idxIban] ?? "") || null : null;
+      if (ibanContraparte) traspasoRecomendadoId = ibansPropios.get(ibanContraparte) ?? null;
 
       // Datos de inversión. Solo cuentan juntos: sin ISIN no se sabe a qué posición va, y
       // sin participaciones no hay compra ni venta que registrar (un "saveback" de Trade
@@ -430,6 +432,8 @@ export function ImportarCSV({
         motivoInvalido,
         esTraspaso,
         cuentaContraparteId,
+        traspasoRecomendadoId,
+        ibanContraparte,
         esDuplicado,
         incluirDuplicado: false,
         omitidaPorFechaCorte,
@@ -552,6 +556,7 @@ export function ImportarCSV({
                 comision: descartada ? null : f.comision,
                 nombreActivo: nueva?.nombre ?? f.nombreActivo,
                 tipoActivo: nueva?.tipoActivo ?? null,
+                ibanContraparte: f.ibanContraparte ?? null,
               };
             })
           )
@@ -563,7 +568,7 @@ export function ImportarCSV({
               fecha: f.fecha,
               descripcion: f.descripcion,
               importe: f.importe,
-              categoria_id: f.categoria_id,
+              categoria_id: null,
               cuentaContraparteId: f.cuentaContraparteId as string,
             }))
           )
@@ -1268,9 +1273,13 @@ export function ImportarCSV({
                               ))}
                             </select>
                           )}
-                          {/* La categoría se pide también en los traspasos: al mirar los
-                              informes de una sola de las dos cuentas, esa pata cuenta como
-                              gasto o ingreso real y aparece en su categoría. */}
+                          {!fila.esTraspaso && fila.traspasoRecomendadoId && (
+                            <p className="text-xs text-accent">
+                              IBAN de una cuenta tuya: quedará como traspaso recomendado para aceptarlo en Movimientos.
+                            </p>
+                          )}
+                          {/* Glosario: los traspasos no se categorizan. */}
+                          {!fila.esTraspaso && (
                           <select
                             value={fila.categoria_id ?? ""}
                             onChange={(e) => actualizarCategoria(index, e.target.value)}
@@ -1283,6 +1292,7 @@ export function ImportarCSV({
                               </option>
                             ))}
                           </select>
+                          )}
                           {!fila.esTraspaso && (
                             <>
                               {(() => {

@@ -35,6 +35,11 @@ function datosFicha(formData: FormData) {
     fianza: numero(formData, "fianza"),
     ambito: formData.get("ambito") === "conjunto" ? "conjunto" : "personal",
     notas: texto(formData, "notas"),
+    // Glosario: activos (vivienda, vehículo, garaje…). Un activo vendido pasa al histórico
+    // con valor 0 y deja de sumar al patrimonio.
+    tipo_activo: texto(formData, "tipo_activo") ?? "vivienda",
+    fecha_venta: texto(formData, "fecha_venta"),
+    precio_venta: numero(formData, "precio_venta"),
   };
 }
 

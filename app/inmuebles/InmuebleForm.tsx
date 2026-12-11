@@ -6,6 +6,20 @@ import { btnPrimaryClass, btnSecondaryClass, cardClass, inputClass, labelClass }
 
 export type DeudaOption = { id: string; nombre: string };
 
+// Lista abierta (glosario): estos son los habituales, y "Otro" cubre el resto.
+export const TIPOS_ACTIVO = [
+  { value: "vivienda", label: "Vivienda" },
+  { value: "vehiculo", label: "Vehículo (coche, moto…)" },
+  { value: "garaje", label: "Garaje / trastero" },
+  { value: "local", label: "Local" },
+  { value: "terreno", label: "Terreno" },
+  { value: "otro", label: "Otro" },
+];
+
+export function etiquetaTipoActivo(tipo: string | null | undefined): string {
+  return TIPOS_ACTIVO.find((t) => t.value === tipo)?.label ?? (tipo || "Activo");
+}
+
 export type FichaInmueble = {
   id?: string;
   nombre: string;
@@ -20,6 +34,9 @@ export type FichaInmueble = {
   fianza: number | null;
   ambito: string;
   notas: string | null;
+  tipo_activo?: string | null;
+  fecha_venta?: string | null;
+  precio_venta?: number | null;
 };
 
 // Formulario de la ficha, compartido por el alta y la edición. El valor actual solo se pide
@@ -28,7 +45,17 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
   const v = (n: number | null | undefined) => (n === null || n === undefined ? undefined : n);
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div className="sm:col-span-2">
+      <div>
+        <label className={labelClass}>Tipo de activo</label>
+        <select name="tipo_activo" defaultValue={ficha?.tipo_activo ?? "vivienda"} className={inputClass}>
+          {TIPOS_ACTIVO.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
         <label className={labelClass}>Nombre</label>
         <input name="nombre" required defaultValue={ficha?.nombre} placeholder="Piso de la calle Mayor" className={inputClass} />
       </div>
@@ -66,7 +93,7 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
         <div>
           <label className={labelClass}>Valor actual estimado</label>
           <input name="valor_actual" type="number" step="0.01" min="0" placeholder="Al 100 %" className={inputClass} />
-          <p className="mt-1.5 text-xs text-ink-tertiary">Lo que valdría el inmueble entero hoy.</p>
+          <p className="mt-1.5 text-xs text-ink-tertiary">Lo que valdría el activo entero hoy (lo introduces tú).</p>
         </div>
       )}
       <div>
@@ -83,16 +110,16 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
         <p className="mt-1.5 text-xs text-ink-tertiary">50 si es a medias con otra persona.</p>
       </div>
       <div>
-        <label className={labelClass}>Hipoteca</label>
+        <label className={labelClass}>Deuda vinculada</label>
         <select name="deuda_id" defaultValue={ficha?.deuda_id ?? ""} className={inputClass}>
-          <option value="">Sin hipoteca</option>
+          <option value="">Sin deuda</option>
           {deudas.map((d) => (
             <option key={d.id} value={d.id}>
               {d.nombre}
             </option>
           ))}
         </select>
-        <p className="mt-1.5 text-xs text-ink-tertiary">Una de tus deudas. Sus cuotas cuentan solas.</p>
+        <p className="mt-1.5 text-xs text-ink-tertiary">Hipoteca o préstamo con el que se compró. Sus cuotas cuentan solas.</p>
       </div>
       <div>
         <label className={labelClass}>Fianza cobrada</label>
@@ -105,6 +132,19 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
           <option value="conjunto">Conjunto</option>
         </select>
       </div>
+      {!conValor && (
+        <>
+          <div>
+            <label className={labelClass}>Fecha de venta</label>
+            <input name="fecha_venta" type="date" defaultValue={ficha?.fecha_venta ?? ""} className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass}>Precio de venta</label>
+            <input name="precio_venta" type="number" step="0.01" min="0" defaultValue={v(ficha?.precio_venta)} placeholder="Importe íntegro" className={inputClass} />
+            <p className="mt-1.5 text-xs text-ink-tertiary">Vendido: pasa al histórico con valor 0 y deja de sumar al patrimonio.</p>
+          </div>
+        </>
+      )}
       <div className="sm:col-span-3">
         <label className={labelClass}>Notas</label>
         <input name="notas" defaultValue={ficha?.notas ?? ""} placeholder="Referencia catastral, inquilino, fin del contrato…" className={inputClass} />
@@ -118,21 +158,21 @@ export function NuevoInmueble({ action, deudas }: { action: (formData: FormData)
   if (!abierto) {
     return (
       <button type="button" onClick={() => setAbierto(true)} className={btnPrimaryClass}>
-        + Nuevo inmueble
+        + Nuevo activo
       </button>
     );
   }
   return (
     <form action={action} className={`${cardClass} space-y-5`}>
       <div className="flex items-center justify-between">
-        <h2 className="font-sora text-base font-semibold text-ink">Nuevo inmueble</h2>
+        <h2 className="font-sora text-base font-semibold text-ink">Nuevo activo</h2>
         <button type="button" onClick={() => setAbierto(false)} className="text-[13px] font-semibold text-ink-tertiary hover:text-ink">
           Cancelar
         </button>
       </div>
       <CamposFicha deudas={deudas} conValor />
       <button type="submit" className={btnPrimaryClass}>
-        Guardar inmueble
+        Guardar activo
       </button>
     </form>
   );

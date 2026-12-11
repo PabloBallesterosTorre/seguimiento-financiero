@@ -10,6 +10,8 @@ type Cuenta = {
   ambito?: string;
   saldo_actual: number;
   iban: string | null;
+  sin_iban?: boolean;
+  otro_propietario?: string | null;
   es_remunerada: boolean;
   tipo_interes: number | null;
   periodicidad_pago_interes: string | null;
@@ -25,15 +27,24 @@ export function CuentaForm({
   onCancelar,
 }: {
   cuenta?: Cuenta;
-  action: (formData: FormData) => void;
+  action: (formData: FormData) => Promise<{ ok: boolean; error?: string } | void>;
   onCancelar: () => void;
 }) {
   const [esRemunerada, setEsRemunerada] = useState(cuenta?.es_remunerada ?? false);
+  const [ambito, setAmbito] = useState(cuenta?.ambito ?? "personal");
+  const [sinIban, setSinIban] = useState(cuenta?.sin_iban ?? false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <form
       action={async (formData) => {
-        await action(formData);
+        // Las reglas (IBAN válido, otro propietario en las conjuntas…) se comprueban en el
+        // servidor: si algo falla, el formulario se queda abierto con el motivo.
+        const resultado = await action(formData);
+        if (resultado && !resultado.ok) {
+          setError(resultado.error ?? "No se ha podido guardar la cuenta.");
+          return;
+        }
         onCancelar();
       }}
       className="grid grid-cols-1 gap-4 sm:grid-cols-4"
@@ -55,24 +66,38 @@ export function CuentaForm({
       </div>
       <div>
         <label className={labelClass}>Tipo</label>
-        {/* "Conjunta" ya no es un tipo: de quién es el dinero se dice en Ámbito, que es un
-            eje aparte. Así una cuenta puede ser de ahorro Y compartida a la vez, que antes
-            era imposible (tanda 12). */}
+        {/* Dos tipos y nada más (glosario, punto 7). "Conjunta" no es un tipo: de quién es
+            el dinero se dice en Propiedad, que es un eje aparte. Así una cuenta puede ser
+            de ahorro Y conjunta a la vez (tanda 12). */}
         <select name="tipo" defaultValue={cuenta?.tipo === "conjunta" ? "corriente" : cuenta?.tipo ?? "corriente"} className={inputClass}>
-          <option value="corriente">Corriente</option>
-          <option value="ahorro">Ahorro</option>
+          <option value="corriente">Corriente (a la vista)</option>
+          <option value="ahorro">Ahorro / remunerada</option>
         </select>
       </div>
       <div>
-        <label className={labelClass}>Ámbito</label>
-        <select name="ambito" defaultValue={cuenta?.ambito ?? "personal"} className={inputClass}>
+        <label className={labelClass}>Propiedad</label>
+        <select name="ambito" value={ambito} onChange={(e) => setAmbito(e.target.value)} className={inputClass}>
           <option value="personal">Personal</option>
-          <option value="conjunto">Conjunto</option>
+          <option value="conjunto">Conjunta</option>
         </select>
         <p className="mt-1.5 text-xs text-ink-tertiary">
-          Informes puede separar lo personal de lo compartido usando este campo.
+          Un traspaso solo existe entre cuentas con la misma propiedad. Entre una personal y una
+          conjunta es un gasto y un ingreso.
         </p>
       </div>
+      {ambito === "conjunto" && (
+        <div>
+          <label className={labelClass}>Otro propietario</label>
+          <input
+            name="otro_propietario"
+            required
+            defaultValue={cuenta?.otro_propietario ?? ""}
+            placeholder="Nombre"
+            className={inputClass}
+          />
+          <p className="mt-1.5 text-xs text-ink-tertiary">Una cuenta conjunta es tuya y de otra persona.</p>
+        </div>
+      )}
       {/* El saldo solo se fija al crear la cuenta. Al editar no se muestra a propósito:
           reescribirlo a mano lo desacopla de los movimientos sin dejar rastro, que es
           justo como se descuadró la cuenta de Trade Republic. Para corregir un saldo
@@ -88,16 +113,31 @@ export function CuentaForm({
         </div>
       )}
       <div className="sm:col-span-2">
-        <label className={labelClass}>IBAN (opcional)</label>
+        <label className={labelClass}>IBAN</label>
         <input
           name="iban"
+          required={!sinIban}
+          disabled={sinIban}
           defaultValue={cuenta?.iban ?? ""}
           placeholder="ES61 2085 9968 0303 3033 3263"
-          className={inputClass}
+          className={`${inputClass} disabled:opacity-50`}
         />
         <p className="mt-1.5 text-xs text-ink-tertiary">
-          Sirve para reconocer traspasos entre tus bancos al importar CSV.
+          Obligatorio: con él la app reconoce cuándo un movimiento va a otra de tus cuentas y te
+          recomienda marcarlo como traspaso.
         </p>
+        {/* Las huchas y subcuentas (las de Revolut, por ejemplo) no tienen IBAN propio: se
+            marcan de forma explícita en vez de inventarles uno. */}
+        <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-ink-secondary">
+          <input
+            type="checkbox"
+            name="sin_iban"
+            checked={sinIban}
+            onChange={(e) => setSinIban(e.target.checked)}
+            className="h-4 w-4"
+          />
+          No tiene IBAN propio (hucha o subcuenta dentro de otra cuenta)
+        </label>
       </div>
 
       <div className="sm:col-span-4">
@@ -146,6 +186,12 @@ export function CuentaForm({
             </p>
           </div>
         </>
+      )}
+
+      {error && (
+        <p role="alert" className="rounded-btn bg-danger/10 px-3 py-2.5 text-[13px] font-semibold text-danger sm:col-span-4">
+          {error}
+        </p>
       )}
 
       <div className="flex gap-2.5 sm:col-span-4">
