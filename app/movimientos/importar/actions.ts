@@ -22,6 +22,9 @@ export type FilaImportar = {
   comision?: number | null;
   nombreActivo?: string | null;
   tipoActivo?: string | null;
+  // Glosario: IBAN de la contraparte. Si es el de una cuenta propia de la misma propiedad,
+  // la base de datos deja una RECOMENDACIÓN de traspaso; no lo convierte sola.
+  ibanContraparte?: string | null;
 };
 
 export type FilaTraspasoImportar = {
@@ -66,6 +69,7 @@ export async function importarMovimientos(cuenta_id: string, filas: FilaImportar
       comision: fila.comision ?? null,
       nombre_activo: fila.nombreActivo ?? null,
       tipo_activo: fila.tipoActivo ?? null,
+      iban_contraparte: fila.ibanContraparte ?? null,
     })),
   });
 

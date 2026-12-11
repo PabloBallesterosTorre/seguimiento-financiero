@@ -97,7 +97,7 @@ export default async function HomePage({
     supabase.from("inversion_operaciones").select("movimiento_id").not("movimiento_id", "is", null),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
-    supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, ambito"),
+    supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, ambito").is("fecha_venta", null),
   ]);
 
   const moneda = config?.moneda_base ?? "EUR";

@@ -28,6 +28,8 @@ export async function crearDeuda(formData: FormData) {
   const fecha_fin = (formData.get("fecha_fin") as string) || null;
   const valorResidualRaw = formData.get("valor_residual") as string;
   const valor_residual = valorResidualRaw ? Number(valorResidualRaw) : null;
+  // Glosario: la deuda cuelga de su cuenta de pago (de ella sale el banco).
+  const cuenta_id = (formData.get("cuenta_id") as string) || null;
 
   // Categoría de gasto propia para las cuotas de esta deuda, creada automáticamente.
   const { data: categoria } = await supabase
@@ -49,6 +51,7 @@ export async function crearDeuda(formData: FormData) {
       tipo_interes,
       modalidad_interes,
       ambito: (formData.get("ambito") as string) || "personal",
+      cuenta_id,
       fecha_inicio,
       fecha_fin,
       valor_residual,
@@ -219,4 +222,15 @@ export async function eliminarAmortizacionExtra(formData: FormData) {
   await supabase.from("amortizaciones_extra").delete().eq("id", id).throwOnError();
 
   revalidatePath(`/deudas/${deuda_id}`);
+}
+
+// Glosario: la deuda cuelga de su cuenta de pago; el banco sale de la cuenta.
+export async function cambiarCuentaPagoDeuda(formData: FormData) {
+  const supabase = await createClient();
+  const id = formData.get("id") as string;
+  const cuenta_id = (formData.get("cuenta_id") as string) || null;
+  if (!id) return;
+  await supabase.from("deudas").update({ cuenta_id }).eq("id", id).throwOnError();
+  revalidatePath("/deudas");
+  revalidatePath(`/deudas/${id}`);
 }

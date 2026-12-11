@@ -22,7 +22,7 @@ export default async function ImportarPage() {
     { data: inversiones },
     config,
   ] = await Promise.all([
-      supabase.from("cuentas").select("id, nombre, banco_nombre, iban").eq("activa", true).order("nombre"),
+      supabase.from("cuentas").select("id, nombre, banco_nombre, iban, ambito").eq("activa", true).order("nombre"),
       supabase.from("categorias").select("id, nombre, categoria_padre_id").order("nombre"),
       supabase.from("reglas_categorizacion").select("patron_descripcion, categoria_id, veces_usada"),
       supabase.from("movimientos").select("cuenta_id, fecha, importe, descripcion"),

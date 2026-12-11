@@ -16,7 +16,10 @@ type Deuda = {
   tipo_interes: number | null;
   valor_residual: number | null;
   fecha_fin: string | null;
+  cuenta_id?: string | null;
 };
+
+type CuentaPago = { id: string; nombre: string; banco_nombre: string | null };
 
 // Meses que quedan al ritmo de la cuota actual. Es una estimación deliberadamente simple
 // —no simula el cuadro completo, para eso está el detalle— pero responde de un vistazo a
@@ -52,8 +55,10 @@ export function DeudasClient({
   moneda,
   eliminarDeuda,
   ordenInicial = null,
+  cuentas = [],
 }: {
   deudas: Deuda[];
+  cuentas?: CuentaPago[];
   moneda: string;
   eliminarDeuda: (formData: FormData) => void;
   ordenInicial?: OrdenTabla;
@@ -61,6 +66,7 @@ export function DeudasClient({
   const totalPendiente = deudas.reduce((s, d) => s + Number(d.capital_pendiente), 0);
   const totalCuota = deudas.reduce((s, d) => s + Number(d.cuota), 0);
   const formatEUR = (v: number) => formatMonedaTabla(v, moneda);
+  const cuentaPorId = new Map(cuentas.map((c) => [c.id, c]));
   const { orden, toggle } = useOrdenTabla("deudas", ordenInicial);
 
   const deudasOrdenadas = ordenarFilas(deudas, orden, {
@@ -94,6 +100,14 @@ export function DeudasClient({
                 <Link href={`/deudas/${deuda.id}`} className="text-[14px] font-semibold text-accent hover:underline">
                   {deuda.nombre}
                 </Link>
+                {(() => {
+                  const c = deuda.cuenta_id ? cuentaPorId.get(deuda.cuenta_id) : undefined;
+                  return (
+                    <div className="mt-0.5 text-xs text-ink-tertiary">
+                      {c ? `Se paga desde ${c.banco_nombre ? `${c.banco_nombre} · ` : ""}${c.nombre}` : "Sin cuenta de pago"}
+                    </div>
+                  );
+                })()}
               </td>
               <td className="px-4 py-3.5 text-right text-[15px] font-semibold tabular-nums text-ink">
                 {formatEUR(Number(deuda.capital_pendiente))}

@@ -22,25 +22,22 @@ export async function actualizarCategoriaMovimiento(formData: FormData) {
   const descripcion = formData.get("descripcion") as string;
   const categoria_id = (formData.get("categoria_id") as string) || null;
 
-  // Las dos patas de un traspaso son el mismo hecho económico, así que llevan la misma
-  // categoría: si la común te repone una cena, es Restaurantes por los dos lados. Cuando
-  // se categorizaban por separado acababan descuadradas (el 2026-09-21 había dos pares
-  // con categorías distintas en cada pata, una en `Ocio > Restaurantes` y otra en `Ocio`).
+  // Glosario: los traspasos y los movimientos de inversión (aportación/rescate) no se
+  // categorizan nunca. Si el movimiento tenía un traspaso recomendado y el usuario le pone
+  // categoría, está diciendo que no era un traspaso: la recomendación se descarta.
   const { data: movimiento } = await supabase
     .from("movimientos")
-    .select("tipo, traspaso_grupo_id, inmueble_id")
+    .select("tipo, inmueble_id")
     .eq("id", id)
     .maybeSingle();
 
-  if (movimiento?.tipo === "traspaso" && movimiento.traspaso_grupo_id) {
-    await supabase
-      .from("movimientos")
-      .update({ categoria_id })
-      .eq("traspaso_grupo_id", movimiento.traspaso_grupo_id)
-      .throwOnError();
-  } else {
-    await supabase.from("movimientos").update({ categoria_id }).eq("id", id).throwOnError();
-  }
+  if (!movimiento || movimiento.tipo === "traspaso" || movimiento.tipo === "inversion") return;
+
+  await supabase
+    .from("movimientos")
+    .update({ categoria_id, ...(categoria_id ? { traspaso_sugerido_cuenta_id: null } : {}) })
+    .eq("id", id)
+    .throwOnError();
 
   // El aprendizaje de la regla es una mejora, no parte del contrato de este cambio:
   // la categoría del movimiento ya se ha guardado arriba, así que un fallo aquí se
@@ -149,24 +146,40 @@ export async function crearMovimiento(formData: FormData) {
   revalidatePath("/home");
 }
 
-export async function crearTraspaso(formData: FormData) {
+export type ResultadoAccion = { ok: true } | { ok: false; error: string };
+
+const AVISO_PROPIEDAD =
+  "No es un traspaso: las dos cuentas no tienen la misma propiedad. Entre una cuenta personal y una conjunta el dinero sale como gasto de una y entra como ingreso en la otra, y cada uno lleva su categoría.";
+
+type SupabaseCliente = Awaited<ReturnType<typeof createClient>>;
+
+async function ambitosDe(supabase: SupabaseCliente, cuentaIds: string[]) {
+  const { data } = await supabase.from("cuentas").select("id, ambito").in("id", cuentaIds);
+  return new Map((data ?? []).map((c) => [c.id as string, (c.ambito as string) ?? "personal"]));
+}
+
+export async function crearTraspaso(formData: FormData): Promise<ResultadoAccion> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
   const cuenta_origen_id = formData.get("cuenta_origen_id") as string;
   const cuenta_destino_id = formData.get("cuenta_destino_id") as string;
   const fecha = formData.get("fecha") as string;
   const importe = Math.abs(Number(formData.get("importe") ?? 0));
   const descripcionInput = (formData.get("descripcion") as string) || "";
-  const categoriaId = (formData.get("categoria_id") as string) || null;
 
   if (!cuenta_origen_id || !cuenta_destino_id || cuenta_origen_id === cuenta_destino_id || importe <= 0) {
-    return;
+    return { ok: false, error: "Elige dos cuentas distintas y un importe mayor que cero." };
+  }
+
+  const ambitos = await ambitosDe(supabase, [cuenta_origen_id, cuenta_destino_id]);
+  if (ambitos.get(cuenta_origen_id) !== ambitos.get(cuenta_destino_id)) {
+    return { ok: false, error: AVISO_PROPIEDAD };
   }
 
   const [{ data: origen }, { data: destino }] = await Promise.all([
@@ -182,58 +195,169 @@ export async function crearTraspaso(formData: FormData) {
     descripcionOrigen: descripcionInput || `Traspaso a ${destino.nombre}`,
     descripcionDestino: descripcionInput || `Traspaso desde ${origen.nombre}`,
     origenMovimiento: "manual",
-    categoriaId,
+    // Glosario: los traspasos no se categorizan.
+    categoriaId: null,
   });
 
   revalidatePath("/movimientos");
   revalidatePath("/cuentas");
   revalidatePath("/home");
+  return { ok: true };
 }
 
-export async function vincularComoTraspaso(formData: FormData) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return;
-
-  const movimiento_id = formData.get("movimiento_id") as string;
-  const movimiento_contraparte_id = formData.get("movimiento_contraparte_id") as string;
-
-  if (!movimiento_id || !movimiento_contraparte_id || movimiento_id === movimiento_contraparte_id) return;
+// Une dos movimientos ya existentes como las dos patas de un traspaso. Solo cambia su tipo,
+// nunca los saldos (ya estaban sumados). Glosario: solo hay traspaso entre cuentas de la
+// misma propiedad, y un traspaso no lleva categoría.
+async function vincularPar(
+  supabase: SupabaseCliente,
+  movimientoId: string,
+  contraparteId: string
+): Promise<ResultadoAccion> {
+  if (!movimientoId || !contraparteId || movimientoId === contraparteId) {
+    return { ok: false, error: "Elige el otro movimiento del traspaso." };
+  }
 
   const { data: filas } = await supabase
     .from("movimientos")
-    .select("id, cuenta_id, tipo")
-    .in("id", [movimiento_id, movimiento_contraparte_id]);
+    .select("id, cuenta_id, tipo, importe")
+    .in("id", [movimientoId, contraparteId]);
 
-  if (!filas || filas.length !== 2) return;
-  if (filas.some((f) => f.tipo === "traspaso")) return;
-  if (filas[0].cuenta_id === filas[1].cuenta_id) return;
+  if (!filas || filas.length !== 2) return { ok: false, error: "No se encuentran los dos movimientos." };
+  if (filas.some((f) => f.tipo === "traspaso" || f.tipo === "inversion")) {
+    return { ok: false, error: "Uno de los dos ya es un traspaso o un movimiento de inversión." };
+  }
+  if (filas[0].cuenta_id === filas[1].cuenta_id) {
+    return { ok: false, error: "Las dos patas de un traspaso tienen que estar en cuentas distintas." };
+  }
+  if (Math.sign(Number(filas[0].importe)) === Math.sign(Number(filas[1].importe))) {
+    return { ok: false, error: "Una pata tiene que ser una salida y la otra una entrada." };
+  }
+  const ambitos = await ambitosDe(supabase, [filas[0].cuenta_id, filas[1].cuenta_id]);
+  if (ambitos.get(filas[0].cuenta_id) !== ambitos.get(filas[1].cuenta_id)) {
+    return { ok: false, error: AVISO_PROPIEDAD };
+  }
 
-  // Ambos movimientos ya existían y ya estaban sumados a sus saldos respectivos:
-  // vincularlos como traspaso solo cambia su tipo, nunca los saldos.
-  //
-  // La categoría se CONSERVA (antes se ponía a null). Un gasto conjunto que se paga desde
-  // una cuenta personal y se repone desde la común necesita las dos cosas: que el traspaso
-  // se anule al mirar todas las cuentas juntas, y que siga contando en su categoría al
-  // mirar solo la cuenta que puso el dinero.
   const traspaso_grupo_id = crypto.randomUUID();
-
   await Promise.all(
     filas.map((f) =>
       supabase
         .from("movimientos")
-        .update({ tipo: "traspaso", traspaso_grupo_id, tipo_original: f.tipo })
+        .update({
+          tipo: "traspaso",
+          traspaso_grupo_id,
+          tipo_original: f.tipo,
+          categoria_id: null,
+          traspaso_sugerido_cuenta_id: null,
+        })
         .eq("id", f.id)
         .throwOnError()
     )
   );
+  return { ok: true };
+}
 
+export async function vincularComoTraspaso(formData: FormData): Promise<ResultadoAccion> {
+  const supabase = await createClient();
+  const resultado = await vincularPar(
+    supabase,
+    formData.get("movimiento_id") as string,
+    formData.get("movimiento_contraparte_id") as string
+  );
   revalidatePath("/movimientos");
   revalidatePath("/home");
+  return resultado;
+}
+
+// Busca en `cuentaId` la otra pata de `movimiento`: mismo importe con signo contrario,
+// hasta 3 días de distancia, que no sea ya traspaso ni inversión. Solo vale si hay
+// exactamente un candidato; con varios, decide el usuario eligiendo el movimiento.
+async function buscarContraparte(
+  supabase: SupabaseCliente,
+  movimiento: { id: string; fecha: string; importe: number },
+  cuentaId: string
+) {
+  const fecha = new Date(movimiento.fecha);
+  const desde = new Date(fecha.getTime() - 3 * 86400000).toISOString().slice(0, 10);
+  const hasta = new Date(fecha.getTime() + 3 * 86400000).toISOString().slice(0, 10);
+  const { data } = await supabase
+    .from("movimientos")
+    .select("id")
+    .eq("cuenta_id", cuentaId)
+    .eq("importe", -Number(movimiento.importe))
+    .in("tipo", ["gasto", "ingreso"])
+    .gte("fecha", desde)
+    .lte("fecha", hasta);
+  return data ?? [];
+}
+
+// Marcar un movimiento como traspaso eligiendo la otra cuenta (glosario). Si en esa cuenta
+// hay una única pata posible, se emparejan. No se inventa la otra pata: la importación
+// tiene que cuadrar exacta, y crearla a mano duplicaría el movimiento cuando se importe el
+// extracto de esa cuenta.
+export async function marcarComoTraspasoConCuenta(formData: FormData): Promise<ResultadoAccion> {
+  const supabase = await createClient();
+  const movimientoId = formData.get("movimiento_id") as string;
+  const cuentaId = formData.get("cuenta_id") as string;
+  if (!movimientoId || !cuentaId) return { ok: false, error: "Elige la otra cuenta del traspaso." };
+
+  const { data: mov } = await supabase
+    .from("movimientos")
+    .select("id, fecha, importe, cuenta_id")
+    .eq("id", movimientoId)
+    .maybeSingle();
+  if (!mov) return { ok: false, error: "No se encuentra el movimiento." };
+  if (mov.cuenta_id === cuentaId) return { ok: false, error: "La otra cuenta tiene que ser distinta." };
+
+  const ambitos = await ambitosDe(supabase, [mov.cuenta_id, cuentaId]);
+  if (ambitos.get(mov.cuenta_id) !== ambitos.get(cuentaId)) return { ok: false, error: AVISO_PROPIEDAD };
+
+  const candidatos = await buscarContraparte(supabase, mov, cuentaId);
+  if (candidatos.length === 0) {
+    return {
+      ok: false,
+      error:
+        "En esa cuenta no hay un movimiento del mismo importe con signo contrario en ±3 días. Importa su extracto (o da de alta la otra pata) y vuelve a marcarlo.",
+    };
+  }
+  if (candidatos.length > 1) {
+    return {
+      ok: false,
+      error: "En esa cuenta hay varios movimientos que podrían ser la otra pata: elige el movimiento concreto en «¿Es un traspaso?».",
+    };
+  }
+
+  const resultado = await vincularPar(supabase, mov.id, candidatos[0].id);
+  revalidatePath("/movimientos");
+  revalidatePath("/home");
+  return resultado;
+}
+
+// Aceptar la recomendación de traspaso que dejó la importación al reconocer el IBAN de una
+// cuenta propia. Hasta que el usuario acepta, el movimiento sigue sin categorizar.
+export async function aceptarTraspasoSugerido(formData: FormData): Promise<ResultadoAccion> {
+  const supabase = await createClient();
+  const movimientoId = formData.get("movimiento_id") as string;
+  const { data: mov } = await supabase
+    .from("movimientos")
+    .select("traspaso_sugerido_cuenta_id")
+    .eq("id", movimientoId)
+    .maybeSingle();
+  if (!mov?.traspaso_sugerido_cuenta_id) return { ok: false, error: "Este movimiento ya no tiene recomendación." };
+  const fd = new FormData();
+  fd.set("movimiento_id", movimientoId);
+  fd.set("cuenta_id", mov.traspaso_sugerido_cuenta_id);
+  return marcarComoTraspasoConCuenta(fd);
+}
+
+// Rechazar la recomendación: el movimiento se queda como gasto/ingreso pendiente de categoría.
+export async function descartarTraspasoSugerido(formData: FormData) {
+  const supabase = await createClient();
+  await supabase
+    .from("movimientos")
+    .update({ traspaso_sugerido_cuenta_id: null })
+    .eq("id", formData.get("movimiento_id") as string)
+    .throwOnError();
+  revalidatePath("/movimientos");
 }
 
 export async function eliminarTraspaso(formData: FormData) {

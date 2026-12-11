@@ -84,7 +84,7 @@ export default async function PlanificadorPage({
       .in("tipo", ["ingreso", "gasto", "traspaso"]),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
-    supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, fecha_compra"),
+    supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, fecha_compra").is("fecha_venta", null),
   ]);
 
   const moneda = config?.moneda_base ?? "EUR";

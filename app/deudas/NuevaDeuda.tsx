@@ -5,7 +5,15 @@ import { cuotaCubreIntereses } from "@/lib/amortizacion";
 import { formatMoneda } from "@/lib/formato";
 import { inputClass, labelClass, btnPrimaryClass, cardClass } from "@/components/formStyles";
 
-export function NuevaDeuda({ action }: { action: (formData: FormData) => void }) {
+export type CuentaPago = { id: string; nombre: string; banco_nombre: string | null };
+
+export function NuevaDeuda({
+  action,
+  cuentas = [],
+}: {
+  action: (formData: FormData) => void;
+  cuentas?: CuentaPago[];
+}) {
   const [abierto, setAbierto] = useState(false);
   const [capital, setCapital] = useState("");
   const [cuota, setCuota] = useState("");
@@ -107,6 +115,20 @@ export function NuevaDeuda({ action }: { action: (formData: FormData) => void })
               datos la deuda nunca se amortizaría. Revisa el capital, la cuota o el interés.
             </p>
           )}
+        </div>
+        <div>
+          <label className={labelClass}>Cuenta de pago</label>
+          <select name="cuenta_id" required={cuentas.length > 0} defaultValue="" className={inputClass}>
+            <option value="" disabled>
+              Elige la cuenta
+            </option>
+            {cuentas.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs text-ink-tertiary">La cuenta desde la que se pagan las cuotas; el banco sale de ella.</p>
         </div>
         <div>
           <label className={labelClass}>Ámbito</label>
