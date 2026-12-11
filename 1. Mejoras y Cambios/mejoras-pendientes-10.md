@@ -18,6 +18,8 @@ rama `claude/mejoras-ui-2`, un único PR contra `main`, y se despliega.
 | N-05 | Inversión | Revisar el planteamiento de la pantalla de Inversión | — | En espera de la explicación de Pablo |
 | N-06 | Deuda | Revisar el planteamiento de la pantalla de Deuda | — | En espera de la explicación de Pablo |
 | N-07 | Informes | Nuevo informe "¿Cómo va mi mes?": cuánto ha ingresado y cuánto ha gastado | — | En espera de la explicación de Pablo |
+| N-08 | Informes | Informe igual que N-07 pero de meses pasados (nombre propuesto: "¿Cómo fue mi mes?") | — | En espera de la explicación de Pablo |
+| N-09 | Informes | Informe igual que N-07 pero de meses futuros (nombre propuesto: "¿Cómo irá mi mes?") | — | En espera de la explicación de Pablo |
 
 <!-- Detalle de cada cambio debajo, con una sección "## N-0X — título" por mejora. -->
 
@@ -97,3 +99,22 @@ Puntos a aclarar entonces:
 - Cómo encaja con lo que ya hay: "Cómo va el mes" y la Regla 50/30/20 en Home, y los
   desgloses actuales de Informes. Evitar dos cifras distintas para lo mismo en pantallas
   diferentes.
+
+## N-08 — Informe del pasado · N-09 — Informe del futuro
+
+**Estado: en espera.** Dos informes con la misma forma que N-07 (ingresado y gastado),
+pero:
+
+- **N-08**, sobre un mes ya cerrado. Nombre propuesto: **"¿Cómo fue mi mes?"**. Habrá que
+  poder elegir el mes.
+- **N-09**, sobre un mes por venir, con lo previsto. Nombre propuesto: **"¿Cómo irá mi
+  mes?"**.
+
+Los nombres son una propuesta y Pablo tiene que confirmarlos. Los tres informes deben usar
+exactamente los mismos criterios de qué es ingreso y qué es gasto, así que se definen
+juntos con su explicación.
+
+A tener en cuenta: hoy lo futuro vive en la sección Futuro (Previsión y Planificador) y
+lo pasado en Informes (separación de la tanda 11: "Futuro proyecta, Informes mira
+atrás"). Decidir con Pablo si N-09 va en Informes como ha pedido, en Futuro, o en los dos
+sitios, y que salga de los mismos datos que Previsión para que no den cifras distintas.
