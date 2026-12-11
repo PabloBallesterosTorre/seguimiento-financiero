@@ -11,7 +11,7 @@ rama `claude/mejoras-ui-2`, un único PR contra `main`, y se despliega.
 
 | ID | Pantalla | Cambio | Prioridad | Estado |
 |---|---|---|---|---|
-| N-01 | Home (e Informes) | Invertir el orden del selector de ámbito: Todo · Conjunto · Personal | — | Pendiente |
+| N-01 | Home e Informes | Invertir el orden del selector de ámbito: Todo · Conjunto · Personal | — | Pendiente |
 | N-02 | Home | Mover el selector Sin deuda / Con deuda debajo del selector de ámbito y encima del desplegable de cuentas | — | Pendiente |
 
 <!-- Detalle de cada cambio debajo, con una sección "## N-0X — título" por mejora. -->
@@ -21,7 +21,7 @@ rama `claude/mejoras-ui-2`, un único PR contra `main`, y se despliega.
 Hoy el orden es **Personal · Conjunto · Todo** (`components/SelectorAmbito.tsx`, array
 `OPCIONES`). Pablo lo quiere al revés: **Todo · Conjunto · Personal**.
 
-- Es un componente compartido: el cambio se verá igual en Home y en Informes.
+- Es un componente compartido: el cambio se verá igual en Home y en Informes. Pablo confirma que lo quiere en las dos.
 - Solo cambia el orden de los botones. El valor por defecto sigue siendo "Todo", que
   pasará a ser el primero.
 
