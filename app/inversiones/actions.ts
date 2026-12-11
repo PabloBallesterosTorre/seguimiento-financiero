@@ -2,6 +2,25 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { mensajeParaUsuario } from "@/lib/errores";
+
+export type ResultadoInversion = { ok: true } | { ok: false; error: string };
+
+// Glosario v2, mejora 4: la inversión lleva su propio selector Personal / Conjunta, y tiene
+// que coincidir con el de su cuenta. La base de datos también lo comprueba.
+async function validarPropiedad(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ambito: string | null,
+  cuentaId: string | null
+): Promise<string | null> {
+  if (ambito !== "personal" && ambito !== "conjunto") return "Elige si la inversión es personal o conjunta.";
+  if (!cuentaId) return null;
+  const { data } = await supabase.from("cuentas").select("ambito").eq("id", cuentaId).maybeSingle();
+  if (data && (data.ambito ?? "personal") !== ambito) {
+    return "La propiedad de la inversión no coincide con la de su cuenta: tienen que ser iguales.";
+  }
+  return null;
+}
 
 // El ISIN es la clave con la que una fila importada encuentra su posición, así que se
 // guarda siempre normalizado (sin espacios y en mayúsculas). Vacío se guarda como null,
@@ -12,14 +31,14 @@ function normalizarIsin(valor: FormDataEntryValue | null): string | null {
   return texto === "" ? null : texto;
 }
 
-export async function crearInversion(formData: FormData) {
+export async function crearInversion(formData: FormData): Promise<ResultadoInversion> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
   const tipo_activo = formData.get("tipo_activo") as string;
   const nombre = formData.get("nombre") as string;
@@ -30,9 +49,12 @@ export async function crearInversion(formData: FormData) {
   const rentabilidad_anual_asumida = rentabilidadRaw && rentabilidadRaw !== "" ? Number(rentabilidadRaw) : null;
   const isin = normalizarIsin(formData.get("isin"));
   const cuenta_id = (formData.get("cuenta_id") as string) || null;
+  const ambito = (formData.get("ambito") as string) || null;
   const hoy = new Date().toISOString().slice(0, 10);
+  const invalida = await validarPropiedad(supabase, ambito, cuenta_id);
+  if (invalida) return { ok: false, error: invalida };
 
-  const { data: inversion } = await supabase
+  const { data: inversion, error } = await supabase
     .from("inversiones")
     .insert({
       usuario_id: user.id,
@@ -46,10 +68,11 @@ export async function crearInversion(formData: FormData) {
       rentabilidad_anual_asumida,
       isin,
       cuenta_id,
+      ambito,
     })
     .select("id")
-    .single()
-    .throwOnError();
+    .single();
+  if (error || !inversion) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido crear la inversión.") };
 
   await supabase
     .from("inversion_valoraciones")
@@ -59,9 +82,10 @@ export async function crearInversion(formData: FormData) {
   revalidatePath("/inversiones");
   revalidatePath("/home");
   revalidatePath("/planificador");
+  return { ok: true };
 }
 
-export async function editarInversion(formData: FormData) {
+export async function editarInversion(formData: FormData): Promise<ResultadoInversion> {
   const supabase = await createClient();
   const id = formData.get("id") as string;
   const tipo_activo = formData.get("tipo_activo") as string;
@@ -72,16 +96,20 @@ export async function editarInversion(formData: FormData) {
   const rentabilidad_anual_asumida = rentabilidadRaw && rentabilidadRaw !== "" ? Number(rentabilidadRaw) : null;
   const isin = normalizarIsin(formData.get("isin"));
   const cuenta_id = (formData.get("cuenta_id") as string) || null;
+  const ambito = (formData.get("ambito") as string) || null;
+  const invalida = await validarPropiedad(supabase, ambito, cuenta_id);
+  if (invalida) return { ok: false, error: invalida };
 
-  await supabase
+  const { error } = await supabase
     .from("inversiones")
-    .update({ tipo_activo, nombre, es_recurrente, movimiento_previsto_id, rentabilidad_anual_asumida, isin, cuenta_id })
-    .eq("id", id)
-    .throwOnError();
+    .update({ tipo_activo, nombre, es_recurrente, movimiento_previsto_id, rentabilidad_anual_asumida, isin, cuenta_id, ambito })
+    .eq("id", id);
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido guardar la inversión.") };
 
   revalidatePath("/inversiones");
   revalidatePath(`/inversiones/${id}`);
   revalidatePath("/planificador");
+  return { ok: true };
 }
 
 // Registra un nuevo punto de valoración (fecha + valor). Usado tanto por la

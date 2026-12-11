@@ -7,7 +7,7 @@ import { formatMoneda } from "@/lib/formato";
 const TIPOS_ACTIVO = ["Fondo indexado", "Acciones", "Cripto", "Cuenta", "Otro"];
 
 export type PrevistoInversionOption = { id: string; descripcion: string; importe_estimado: number };
-export type CuentaOption = { id: string; nombre: string; banco_nombre: string };
+export type CuentaOption = { id: string; nombre: string; banco_nombre: string; ambito?: string | null; activa?: boolean };
 
 export type InversionParaEditar = {
   id: string;
@@ -18,6 +18,7 @@ export type InversionParaEditar = {
   rentabilidad_anual_asumida: number | null;
   isin: string | null;
   cuenta_id: string | null;
+  ambito?: string | null;
 };
 
 export function InversionForm({
@@ -27,7 +28,7 @@ export function InversionForm({
   inversion,
   onGuardado,
 }: {
-  action: (formData: FormData) => void;
+  action: (formData: FormData) => Promise<{ ok: boolean; error?: string } | void>;
   previstosInversion: PrevistoInversionOption[];
   cuentas: CuentaOption[];
   inversion?: InversionParaEditar;
@@ -37,6 +38,7 @@ export function InversionForm({
   const tipoInicial = inversion && !TIPOS_ACTIVO.includes(inversion.tipo_activo) ? "Otro" : inversion?.tipo_activo ?? TIPOS_ACTIVO[0];
   const [tipoActivo, setTipoActivo] = useState(tipoInicial);
   const [esRecurrente, setEsRecurrente] = useState(inversion?.es_recurrente ?? false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <div className={cardClass}>
@@ -45,7 +47,12 @@ export function InversionForm({
       </h2>
       <form
         action={async (formData) => {
-          await action(formData);
+          const r = await action(formData);
+          if (r && !r.ok) {
+            setError(r.error ?? "No se ha podido guardar.");
+            return;
+          }
+          setError(null);
           onGuardado?.();
         }}
         className="grid grid-cols-1 gap-4 sm:grid-cols-4"
@@ -93,7 +100,7 @@ export function InversionForm({
           </div>
         )}
         <div>
-          <label className={labelClass}>Rentabilidad anual asumida (%)</label>
+          <label className={labelClass}>Rentabilidad esperada (% anual)</label>
           <input
             name="rentabilidad_anual_asumida"
             type="number"
@@ -102,7 +109,10 @@ export function InversionForm({
             defaultValue={inversion?.rentabilidad_anual_asumida ?? undefined}
             className={inputClass}
           />
-          <p className="mt-1.5 text-xs text-ink-tertiary">Para proyectar su evolución — es un supuesto, no un dato real.</p>
+          <p className="mt-1.5 text-xs text-ink-tertiary">
+            La previsión la usa para calcular su valor futuro. Es un supuesto, no un dato real; sin ella, la
+            inversión se queda en su valor actual.
+          </p>
         </div>
 
         <div className="sm:col-span-2">
@@ -125,12 +135,25 @@ export function InversionForm({
             {cuentas.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.banco_nombre} — {c.nombre}
+                {c.activa === false ? " (cerrada)" : ""}
               </option>
             ))}
           </select>
           <p className="mt-1.5 text-xs text-ink-tertiary">
-            Informativo: el valor de la inversión no suma al saldo de la cuenta, suma aparte al patrimonio.
+            El valor de la inversión no suma al saldo de la cuenta, suma aparte al patrimonio.
           </p>
+        </div>
+        <div>
+          {/* Glosario v2, mejora 4: selector propio, que tiene que coincidir con el de su cuenta. */}
+          <label className={labelClass}>Propiedad</label>
+          <select name="ambito" required defaultValue={inversion?.ambito ?? ""} className={inputClass}>
+            <option value="" disabled>
+              Elige
+            </option>
+            <option value="personal">Personal</option>
+            <option value="conjunto">Conjunta</option>
+          </select>
+          <p className="mt-1.5 text-xs text-ink-tertiary">Tiene que ser la misma que la de su cuenta.</p>
         </div>
 
         <div className="sm:col-span-4">
@@ -166,6 +189,11 @@ export function InversionForm({
           </div>
         )}
 
+        {error && (
+          <p role="alert" className="rounded-btn bg-danger/10 px-3 py-2.5 text-[13px] font-semibold text-danger sm:col-span-4">
+            {error}
+          </p>
+        )}
         <div className="sm:col-span-4">
           <button type="submit" className={btnPrimaryClass}>
             {esNueva ? "Añadir inversión" : "Guardar cambios"}

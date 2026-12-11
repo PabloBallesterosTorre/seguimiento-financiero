@@ -5,19 +5,20 @@ import { cuotaCubreIntereses } from "@/lib/amortizacion";
 import { formatMoneda } from "@/lib/formato";
 import { inputClass, labelClass, btnPrimaryClass, cardClass } from "@/components/formStyles";
 
-export type CuentaPago = { id: string; nombre: string; banco_nombre: string | null };
+export type CuentaPago = { id: string; nombre: string; banco_nombre: string | null; activa?: boolean };
 
 export function NuevaDeuda({
   action,
   cuentas = [],
 }: {
-  action: (formData: FormData) => void;
+  action: (formData: FormData) => Promise<{ ok: boolean; error?: string } | void> | void;
   cuentas?: CuentaPago[];
 }) {
   const [abierto, setAbierto] = useState(false);
   const [capital, setCapital] = useState("");
   const [cuota, setCuota] = useState("");
   const [interes, setInteres] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   // Aviso, no bloqueo: el usuario puede tener un caso raro (carencia, cuota que sube más
   // adelante) y no es la app quien decide. Pero si la cuota no cubre ni los intereses del
@@ -48,7 +49,12 @@ export function NuevaDeuda({
       </div>
       <form
         action={async (formData) => {
-          await action(formData);
+          const r = await action(formData);
+          if (r && !r.ok) {
+            setError(r.error ?? "No se ha podido guardar.");
+            return;
+          }
+          setError(null);
           setAbierto(false);
         }}
         className="grid grid-cols-1 gap-4 sm:grid-cols-4"
@@ -125,18 +131,21 @@ export function NuevaDeuda({
             {cuentas.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
+                {c.activa === false ? " (cerrada)" : ""}
               </option>
             ))}
           </select>
           <p className="mt-1.5 text-xs text-ink-tertiary">La cuenta desde la que se pagan las cuotas; el banco sale de ella.</p>
         </div>
         <div>
-          <label className={labelClass}>Ámbito</label>
+          <label className={labelClass}>Propiedad</label>
           <select name="ambito" defaultValue="personal" className={inputClass}>
             <option value="personal">Personal</option>
-            <option value="conjunto">Conjunto</option>
+            <option value="conjunto">Conjunta</option>
           </select>
-          <p className="mt-1.5 text-xs text-ink-tertiary">Una deuda solo es conjunta si figuráis los dos como titulares.</p>
+          <p className="mt-1.5 text-xs text-ink-tertiary">
+            Conjunta solo si figuráis los dos como titulares. Tiene que ser la misma que la de la cuenta de pago.
+          </p>
         </div>
         <div>
           <label className={labelClass}>Modalidad</label>

@@ -3,7 +3,7 @@ import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
 import { detectarMediaPorCategoria, detectarPatronesPorDescripcion } from "@/lib/deteccionPatrones";
-import { crearMovimientoPrevisto, descartarSugerenciaPrevision } from "../actions";
+import { crearMovimientoPrevistoSinResultado, descartarSugerenciaPrevision } from "../actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { agruparIngresosPrimero } from "@/lib/ordenTabla";
 import { obtenerConfiguracion } from "@/lib/configuracion";
@@ -142,7 +142,7 @@ export default async function SugerenciasPage() {
                         Descartar
                       </button>
                     </ConfirmForm>
-                    <form action={crearMovimientoPrevisto}>
+                    <form action={crearMovimientoPrevistoSinResultado}>
                       <input type="hidden" name="descripcion" value={c.descripcion} />
                       <input type="hidden" name="tipo" value={c.tipo} />
                       <input type="hidden" name="categoria_id" value={c.categoria_id ?? ""} />
@@ -201,7 +201,7 @@ export default async function SugerenciasPage() {
                           Descartar
                         </button>
                       </ConfirmForm>
-                      <form action={crearMovimientoPrevisto}>
+                      <form action={crearMovimientoPrevistoSinResultado}>
                         <input type="hidden" name="descripcion" value={`Media mensual — ${nombre}`} />
                         <input type="hidden" name="tipo" value={c.tipo} />
                         <input type="hidden" name="categoria_id" value={c.categoria_id} />

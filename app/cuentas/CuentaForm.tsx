@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import type { BancoConLogo } from "@/lib/bancos";
 
 type Cuenta = {
   id: string;
+  banco_id?: string | null;
   banco_nombre: string;
   nombre: string;
   tipo: string;
@@ -23,10 +25,14 @@ const labelClass = "mb-1.5 block text-xs font-semibold text-ink-secondary";
 
 export function CuentaForm({
   cuenta,
+  bancos,
+  bancoInicial = null,
   action,
   onCancelar,
 }: {
   cuenta?: Cuenta;
+  bancos: Pick<BancoConLogo, "id" | "nombre" | "es_defecto">[];
+  bancoInicial?: string | null;
   action: (formData: FormData) => Promise<{ ok: boolean; error?: string } | void>;
   onCancelar: () => void;
 }) {
@@ -52,7 +58,41 @@ export function CuentaForm({
       {cuenta && <input type="hidden" name="id" value={cuenta.id} />}
       <div>
         <label className={labelClass}>Banco</label>
-        <input name="banco" required defaultValue={cuenta?.banco_nombre} className={inputClass} placeholder="Ibercaja" />
+        {/* El banco se elige de los del apartado Bancos (glosario v2, mejora 1). Si no está,
+            se crea allí. */}
+        <select
+          name="banco_id"
+          required
+          defaultValue={cuenta?.banco_id ?? bancoInicial ?? ""}
+          className={inputClass}
+        >
+          <option value="" disabled>
+            {cuenta && !cuenta.banco_id ? `Elige el banco (ahora: ${cuenta.banco_nombre})` : "Elige el banco"}
+          </option>
+          {bancos.some((b) => !b.es_defecto) && (
+            <optgroup label="Tus bancos">
+              {bancos
+                .filter((b) => !b.es_defecto)
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.nombre}
+                  </option>
+                ))}
+            </optgroup>
+          )}
+          <optgroup label="Catálogo">
+            {bancos
+              .filter((b) => b.es_defecto)
+              .map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.nombre}
+                </option>
+              ))}
+          </optgroup>
+        </select>
+        <p className="mt-1.5 text-xs text-ink-tertiary">
+          ¿No está? Créalo en <a href="/bancos" className="font-semibold text-accent">Bancos</a>.
+        </p>
       </div>
       <div>
         <label className={labelClass}>Nombre de la cuenta</label>
@@ -156,7 +196,7 @@ export function CuentaForm({
       {esRemunerada && (
         <>
           <div>
-            <label className={labelClass}>Tipo de interés (% anual)</label>
+            <label className={labelClass}>Tipo de interés (TIN, % anual)</label>
             <input
               name="tipo_interes"
               type="number"
@@ -171,6 +211,7 @@ export function CuentaForm({
             <label className={labelClass}>Periodicidad de pago</label>
             <select
               name="periodicidad_pago_interes"
+              required
               defaultValue={cuenta?.periodicidad_pago_interes ?? "mensual"}
               className={inputClass}
             >
@@ -181,8 +222,8 @@ export function CuentaForm({
               <option value="anual">Anual</option>
             </select>
             <p className="mt-1.5 text-xs text-ink-tertiary">
-              Solo informativo: la previsión de intereses siempre calcula y compone el interés mes
-              a mes, sin importar la periodicidad de pago real del banco.
+              Cuándo abona el banco los intereses. El interés se calcula mes a mes y empieza a
+              producir interés cuando se abona en la cuenta.
             </p>
           </div>
         </>

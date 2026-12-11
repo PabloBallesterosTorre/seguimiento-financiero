@@ -133,10 +133,11 @@ const secciones: Seccion[] = [
   {
     href: "/cuentas",
     label: "Patrimonio",
-    rutas: ["/cuentas", "/inversiones", "/inmuebles", "/deudas"],
+    rutas: ["/cuentas", "/bancos", "/inversiones", "/inmuebles", "/deudas"],
     icono: ICONOS.patrimonio,
     hijos: [
       { href: "/cuentas", label: "Cuentas" },
+      { href: "/bancos", label: "Bancos" },
       { href: "/inversiones", label: "Inversión" },
       { href: "/inmuebles", label: "Activos" },
       { href: "/deudas", label: "Deuda" },

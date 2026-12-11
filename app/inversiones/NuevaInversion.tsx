@@ -9,7 +9,7 @@ export function NuevaInversion({
   previstosInversion,
   cuentas,
 }: {
-  action: (formData: FormData) => void;
+  action: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   previstosInversion: PrevistoInversionOption[];
   cuentas: CuentaOption[];
 }) {

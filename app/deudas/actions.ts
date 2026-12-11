@@ -1,19 +1,42 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { mensajeParaUsuario } from "@/lib/errores";
 import { calcularCuota, simularAmortizacion, type Recurrencia, type TipoReduccion } from "@/lib/amortizacion";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
-export async function crearDeuda(formData: FormData) {
+export type ResultadoDeuda = { ok: true } | { ok: false; error: string };
+
+// Glosario v2: la deuda tiene su propio selector Personal / Conjunta, que tiene que coincidir
+// con el de su cuenta de pago, y no puede pagarse desde una cuenta cerrada. La base de datos
+// también lo comprueba; aquí se mira antes para no dejar a medias el alta (categoría creada
+// sin deuda).
+async function validarCuentaDeuda(
+  supabase: SupabaseServerClient,
+  cuentaId: string | null,
+  ambito: string
+): Promise<string | null> {
+  if (!cuentaId) return null;
+  const { data } = await supabase.from("cuentas").select("ambito, activa").eq("id", cuentaId).maybeSingle();
+  if (!data) return null;
+  if (data.activa === false) return "Esa cuenta está cerrada: una deuda no puede pagarse desde una cuenta cerrada.";
+  if ((data.ambito ?? "personal") !== ambito) {
+    return "La propiedad de la deuda no coincide con la de su cuenta de pago: tienen que ser iguales.";
+  }
+  return null;
+}
+
+export async function crearDeuda(formData: FormData): Promise<ResultadoDeuda> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
   const tipo = formData.get("tipo") as string;
   const nombre = formData.get("nombre") as string;
@@ -30,6 +53,9 @@ export async function crearDeuda(formData: FormData) {
   const valor_residual = valorResidualRaw ? Number(valorResidualRaw) : null;
   // Glosario: la deuda cuelga de su cuenta de pago (de ella sale el banco).
   const cuenta_id = (formData.get("cuenta_id") as string) || null;
+  const ambito = formData.get("ambito") === "conjunto" ? "conjunto" : "personal";
+  const invalida = await validarCuentaDeuda(supabase, cuenta_id, ambito);
+  if (invalida) return { ok: false, error: invalida };
 
   // Categoría de gasto propia para las cuotas de esta deuda, creada automáticamente.
   const { data: categoria } = await supabase
@@ -50,7 +76,7 @@ export async function crearDeuda(formData: FormData) {
       cuota,
       tipo_interes,
       modalidad_interes,
-      ambito: (formData.get("ambito") as string) || "personal",
+      ambito,
       cuenta_id,
       fecha_inicio,
       fecha_fin,
@@ -85,6 +111,7 @@ export async function crearDeuda(formData: FormData) {
   revalidatePath("/prevision/previstos");
   revalidatePath("/home");
   revalidatePath("/categorias");
+  return { ok: true };
 }
 
 export async function eliminarDeuda(formData: FormData) {
@@ -230,7 +257,13 @@ export async function cambiarCuentaPagoDeuda(formData: FormData) {
   const id = formData.get("id") as string;
   const cuenta_id = (formData.get("cuenta_id") as string) || null;
   if (!id) return;
-  await supabase.from("deudas").update({ cuenta_id }).eq("id", id).throwOnError();
+  // Glosario v2: el error de la base de datos (cuenta cerrada, propiedad distinta) se enseña
+  // en la ficha en vez de llevar a la página de error.
+  const { error } = await supabase.from("deudas").update({ cuenta_id }).eq("id", id);
   revalidatePath("/deudas");
   revalidatePath(`/deudas/${id}`);
+  if (error) {
+    redirect(`/deudas/${id}?error=${encodeURIComponent(mensajeParaUsuario(error, "No se ha podido cambiar la cuenta de pago."))}`);
+  }
+  redirect(`/deudas/${id}`);
 }

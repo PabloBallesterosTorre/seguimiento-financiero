@@ -28,13 +28,14 @@ export default async function InmueblesPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: inmuebles }, { data: deudas }, config] = await Promise.all([
+  const [{ data: inmuebles }, { data: deudas }, config, { data: cuentas }] = await Promise.all([
     supabase.from("inmuebles").select("*").order("created_at", { ascending: true }),
     supabase
       .from("deudas")
       .select("id, nombre, categoria_id, capital_inicial, capital_pendiente, cuota, tipo_interes, fecha_fin, valor_residual")
       .order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
+    supabase.from("cuentas").select("id, nombre, banco_nombre, ambito, activa").order("banco_nombre"),
   ]);
 
   const moneda = config?.moneda_base ?? "EUR";
@@ -108,7 +109,7 @@ export default async function InmueblesPage() {
           </div>
         )}
 
-        <NuevoInmueble action={crearInmueble} deudas={(deudas ?? []).map((d) => ({ id: d.id, nombre: d.nombre }))} />
+        <NuevoInmueble action={crearInmueble} deudas={(deudas ?? []).map((d) => ({ id: d.id, nombre: d.nombre }))} cuentas={cuentas ?? []} />
 
         {lista.length === 0 ? (
           <div className="rounded-card border border-border bg-surface p-7 text-sm text-ink-tertiary shadow-card">

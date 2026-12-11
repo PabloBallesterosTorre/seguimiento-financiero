@@ -12,6 +12,7 @@ import {
   aceptarTraspasoSugerido,
   descartarTraspasoSugerido,
   actualizarProrrateo,
+  actualizarRepeticionMovimiento,
   actualizarInmuebleMovimiento,
 } from "./actions";
 import { asignarMovimientoAInversion } from "../inversiones/actions";
@@ -109,7 +110,7 @@ export default async function MovimientosPage({
   const [
     { data: movimientos, count: totalMovimientos },
     { data: pendientes },
-    { data: cuentas },
+    { data: cuentasTodas },
     { data: categorias },
     { data: reglas },
     { data: inversiones },
@@ -141,7 +142,7 @@ export default async function MovimientosPage({
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1000),
-    supabase.from("cuentas").select("id, nombre, banco_nombre, ambito").eq("activa", true).order("nombre"),
+    supabase.from("cuentas").select("id, nombre, banco_nombre, ambito, activa").order("nombre"),
     supabase
       .from("categorias")
       .select("id, nombre, categoria_padre_id, es_categoria_inversion")
@@ -160,7 +161,13 @@ export default async function MovimientosPage({
   const etiquetaFiltro = etiquetas.find((e) => e.id === etiquetaParam) ?? null;
 
   const categoriasOrdenadas = ordenarCategoriasJerarquia(categorias ?? []);
-  const hayCuentas = (cuentas ?? []).length > 0;
+  // Glosario v2, mejora 2: las cuentas cerradas siguen saliendo en los selectores, marcadas,
+  // y si se elige una para un movimiento o un traspaso, la app da error. Las abiertas primero.
+  const cuentas = [...(cuentasTodas ?? [])]
+    .sort((a, b) => Number(b.activa) - Number(a.activa))
+    .map((c) => ({ ...c, nombre: c.activa ? c.nombre : `${c.nombre} (cerrada)` }));
+  const cuentaAbierta = new Map(cuentas.map((c) => [c.id, Boolean(c.activa)]));
+  const hayCuentas = cuentas.length > 0;
   const hoy = new Date().toISOString().slice(0, 10);
   const moneda = config?.moneda_base ?? "EUR";
   const reglasCategorizacion = (reglas ?? []) as ReglaCategorizacion[];
@@ -192,7 +199,12 @@ export default async function MovimientosPage({
   // Cuentas con las que un movimiento puede formar traspaso: las demás de su misma propiedad.
   const cuentasTraspasoPara = (m: Movimiento) =>
     (cuentas ?? [])
-      .filter((c) => c.id !== m.cuenta_id && ambitoPorCuenta.get(c.id) === ambitoPorCuenta.get(m.cuenta_id ?? ""))
+      .filter(
+        (c) =>
+          c.id !== m.cuenta_id &&
+          cuentaAbierta.get(c.id) &&
+          ambitoPorCuenta.get(c.id) === ambitoPorCuenta.get(m.cuenta_id ?? "")
+      )
       .map((c) => ({ id: c.id, label: nombreCuenta.get(c.id) ?? c.nombre }));
   const datosTraspaso = (m: Movimiento) => ({
     cuentasTraspaso: cuentasTraspasoPara(m),
@@ -304,6 +316,7 @@ export default async function MovimientosPage({
     actualizarInmueble: actualizarInmuebleMovimiento,
     alternarEtiqueta: alternarEtiquetaMovimiento,
     actualizarProrrateo,
+    actualizarRepeticion: actualizarRepeticionMovimiento,
     actualizarCategoriaMovimiento,
     vincularComoTraspaso,
     marcarComoTraspasoConCuenta,

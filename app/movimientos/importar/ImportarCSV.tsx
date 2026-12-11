@@ -23,7 +23,14 @@ import { mesDe, type OpcionesMesFinanciero } from "@/lib/mesFinanciero";
 import { importarMovimientos, importarTraspasos, type FilaImportar } from "./actions";
 import { formatMoneda } from "@/lib/formato";
 
-type Cuenta = { id: string; nombre: string; banco_nombre: string; iban: string | null; ambito?: string | null };
+type Cuenta = {
+  id: string;
+  nombre: string;
+  banco_nombre: string;
+  iban: string | null;
+  ambito?: string | null;
+  activa?: boolean;
+};
 type InversionConocida = { id: string; nombre: string; isin: string | null };
 type MovimientoExistente = { cuenta_id: string; fecha: string; importe: number; descripcion: string };
 type FilaPrevia = FilaImportar & {
@@ -176,7 +183,11 @@ export function ImportarCSV({
   const filasDatos = filasCSV.slice(filaCabecera);
   // Glosario: solo hay traspaso entre cuentas de la misma propiedad.
   const ambitoCuenta = cuentas.find((c) => c.id === cuentaId)?.ambito ?? "personal";
-  const cuentasContraparte = cuentas.filter((c) => c.id !== cuentaId && (c.ambito ?? "personal") === ambitoCuenta);
+  // Una cuenta cerrada no entra en la recomendación por IBAN ni puede ser la otra pata de un
+  // traspaso (glosario v2, mejora 2).
+  const cuentasContraparte = cuentas.filter(
+    (c) => c.id !== cuentaId && c.activa !== false && (c.ambito ?? "personal") === ambitoCuenta
+  );
 
   const idxFiltro = cabeceras.indexOf(colFiltro);
   const valoresColumnaFiltro = useMemo(() => {
@@ -581,6 +592,7 @@ export function ImportarCSV({
       const partes = [];
       if (respuestaMovimientos.importados > 0) partes.push(`${respuestaMovimientos.importados} movimientos`);
       if (respuestaTraspasos.importados > 0) partes.push(`${respuestaTraspasos.importados} traspasos`);
+      const rechazados = "rechazados" in respuestaTraspasos ? respuestaTraspasos.rechazados : [];
       const conciliados = "conciliados" in respuestaMovimientos ? respuestaMovimientos.conciliados : 0;
       const operaciones = "operaciones" in respuestaMovimientos ? respuestaMovimientos.operaciones : 0;
       const inversionesNuevas =
@@ -592,7 +604,15 @@ export function ImportarCSV({
       if (inversionesNuevas > 0) detalles.push(`${inversionesNuevas} posiciones nuevas`);
       const sufijo = detalles.length > 0 ? ` (${detalles.join(", ")})` : "";
 
-      setResultado(`Se han importado ${partes.join(" y ")} correctamente${sufijo}.`);
+      const avisoRechazados =
+        rechazados.length > 0
+          ? ` No se han importado ${rechazados.length} traspasos porque la otra cuenta está cerrada: ${rechazados.join("; ")}.`
+          : "";
+      setResultado(
+        partes.length > 0
+          ? `Se han importado ${partes.join(" y ")} correctamente${sufijo}.${avisoRechazados}`
+          : `No se ha importado nada.${avisoRechazados}`
+      );
       setPaso("subir");
       setNombreArchivo("");
       setTextoOriginal("");

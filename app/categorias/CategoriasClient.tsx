@@ -13,6 +13,11 @@ type Categoria = {
   categoria_padre_id: string | null;
   es_categoria_inversion: boolean;
   bloque: Bloque | null;
+  no_se_repite?: boolean;
+  importe_fijo?: number | null;
+  tipo_importe_fijo?: string | null;
+  mes_importe_fijo?: number | null;
+  cuenta_importe_fijo_id?: string | null;
 };
 
 const NOMBRE_BLOQUE: Record<Bloque, string> = { ingreso: "Ingreso", necesario: "Necesario", capricho: "Capricho" };
@@ -44,11 +49,13 @@ export function CategoriasClient({
   obtenerMovimientosDeCategoria,
   usos,
   moneda = "EUR",
+  cuentas = [],
 }: {
   categorias: Categoria[];
+  cuentas?: { id: string; label: string }[];
   usos: Record<string, number>;
-  crearCategoria: (formData: FormData) => void;
-  actualizarCategoria: (formData: FormData) => void;
+  crearCategoria: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
+  actualizarCategoria: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   eliminarCategoria: (formData: FormData) => void;
   crearCategoriasSugeridas: () => void;
   obtenerMovimientosDeCategoria: (categoriaIds: string[]) => Promise<MovimientoAsociado[]>;
@@ -114,7 +121,7 @@ export function CategoriasClient({
               Cancelar
             </button>
           </div>
-          <CategoriaForm padres={padres} action={crearCategoria} onCancelar={() => setAbierto(null)} />
+          <CategoriaForm padres={padres} cuentas={cuentas} action={crearCategoria} onCancelar={() => setAbierto(null)} />
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2.5">
@@ -173,6 +180,7 @@ export function CategoriasClient({
                         <DetalleCategoria
                           categoria={cat}
                           padres={padres}
+                          cuentas={cuentas}
                           actualizarCategoria={actualizarCategoria}
                           onCancelar={() => setAbierto(null)}
                           movimientos={movimientos}
@@ -199,6 +207,7 @@ export function CategoriasClient({
                             <DetalleCategoria
                               categoria={sub}
                               padres={padres}
+                              cuentas={cuentas}
                               actualizarCategoria={actualizarCategoria}
                               onCancelar={() => setAbierto(null)}
                               movimientos={movimientos}
@@ -307,6 +316,7 @@ function FilaCategoria({
 function DetalleCategoria({
   categoria,
   padres,
+  cuentas,
   actualizarCategoria,
   onCancelar,
   movimientos,
@@ -315,7 +325,8 @@ function DetalleCategoria({
 }: {
   categoria: Categoria;
   padres: Categoria[];
-  actualizarCategoria: (formData: FormData) => void;
+  cuentas: { id: string; label: string }[];
+  actualizarCategoria: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   onCancelar: () => void;
   movimientos: MovimientoAsociado[] | null;
   cargando: boolean;
@@ -323,7 +334,13 @@ function DetalleCategoria({
 }) {
   return (
     <div className="space-y-4">
-      <CategoriaForm categoria={categoria} padres={padres} action={actualizarCategoria} onCancelar={onCancelar} />
+      <CategoriaForm
+        categoria={categoria}
+        padres={padres}
+        cuentas={cuentas}
+        action={actualizarCategoria}
+        onCancelar={onCancelar}
+      />
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">
           Movimientos asociados

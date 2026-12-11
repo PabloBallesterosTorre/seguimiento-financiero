@@ -88,7 +88,7 @@ export function MovimientoPrevistoForm({
         </div>
       )}
       <div>
-        <label className={labelClass}>Cuenta (opcional)</label>
+        <label className={labelClass}>Cuenta {tipoRecurrencia === "unica_vez" ? "" : "(opcional)"}</label>
         <select
           name="cuenta_id"
           defaultValue={previsto?.cuenta_id ?? ""}

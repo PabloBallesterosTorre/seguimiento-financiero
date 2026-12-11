@@ -7,6 +7,7 @@ import { TraspasoSugerido } from "./TraspasoSugerido";
 import { AsignarAInversion, type InversionOption } from "./AsignarAInversion";
 import { EtiquetasCelda, type EtiquetaOption } from "./EtiquetasCelda";
 import { RepartirEnMeses } from "./RepartirEnMeses";
+import { RepeticionCelda, type Repeticion } from "./RepeticionCelda";
 import { InmuebleCelda, type InmuebleOption } from "./InmuebleCelda";
 import { formatMonedaTabla } from "@/lib/formato";
 import { ordenarFilas, type OrdenTabla } from "@/lib/ordenTabla";
@@ -40,6 +41,7 @@ export type MovimientoFila = {
   etiquetaIds: string[];
   // Tanda 16: meses en que se reparte en los informes (null: sin repartir).
   prorrateo_meses?: number | null;
+  repeticion?: string | null;
   // Tanda 18: inmueble al que está vinculado.
   inmueble_id?: string | null;
   // Glosario: recomendación de traspaso por IBAN (nombre de la cuenta propia reconocida).
@@ -64,6 +66,7 @@ export function MovimientosTabla({
   actualizarInmueble,
   alternarEtiqueta,
   actualizarProrrateo,
+  actualizarRepeticion,
   actualizarCategoriaMovimiento,
   vincularComoTraspaso,
   marcarComoTraspasoConCuenta,
@@ -85,6 +88,7 @@ export function MovimientosTabla({
   actualizarInmueble: (movimientoId: string, inmuebleId: string | null) => Promise<void>;
   alternarEtiqueta: (movimientoId: string, etiquetaId: string, poner: boolean) => Promise<void>;
   actualizarProrrateo: (movimientoId: string, meses: number | null) => Promise<void>;
+  actualizarRepeticion?: (movimientoId: string, repeticion: Repeticion) => Promise<void>;
   actualizarCategoriaMovimiento: (formData: FormData) => void;
   vincularComoTraspaso: (formData: FormData) => Promise<Resultado>;
   marcarComoTraspasoConCuenta?: (formData: FormData) => Promise<Resultado>;
@@ -137,6 +141,7 @@ export function MovimientosTabla({
             actualizarInmueble={actualizarInmueble}
             alternarEtiqueta={alternarEtiqueta}
             actualizarProrrateo={actualizarProrrateo}
+            actualizarRepeticion={actualizarRepeticion}
             actualizarCategoriaMovimiento={actualizarCategoriaMovimiento}
             vincularComoTraspaso={vincularComoTraspaso}
             marcarComoTraspasoConCuenta={marcarComoTraspasoConCuenta}
@@ -190,6 +195,7 @@ function FilaMovimiento({
   actualizarInmueble,
   alternarEtiqueta,
   actualizarProrrateo,
+  actualizarRepeticion,
   actualizarCategoriaMovimiento,
   vincularComoTraspaso,
   marcarComoTraspasoConCuenta,
@@ -208,6 +214,7 @@ function FilaMovimiento({
   actualizarInmueble: (movimientoId: string, inmuebleId: string | null) => Promise<void>;
   alternarEtiqueta: (movimientoId: string, etiquetaId: string, poner: boolean) => Promise<void>;
   actualizarProrrateo: (movimientoId: string, meses: number | null) => Promise<void>;
+  actualizarRepeticion?: (movimientoId: string, repeticion: Repeticion) => Promise<void>;
   actualizarCategoriaMovimiento: (formData: FormData) => void;
   vincularComoTraspaso: (formData: FormData) => Promise<Resultado>;
   marcarComoTraspasoConCuenta?: (formData: FormData) => Promise<Resultado>;
@@ -291,6 +298,13 @@ function FilaMovimiento({
             movimientoId={mov.id}
             meses={mov.prorrateo_meses ?? null}
             action={actualizarProrrateo}
+          />
+        )}
+        {!esTraspaso && !esInversion && actualizarRepeticion && (
+          <RepeticionCelda
+            movimientoId={mov.id}
+            repeticion={(mov.repeticion ?? "categoria") as Repeticion}
+            action={actualizarRepeticion}
           />
         )}
         {!esTraspaso && !esInversion && (
