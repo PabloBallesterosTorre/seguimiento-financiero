@@ -67,7 +67,7 @@ export function InversionesClient({
   previstosInversion: PrevistoInversionOption[];
   cuentas: CuentaOption[];
   registrarValoracionInversion: (formData: FormData) => void;
-  editarInversion: (formData: FormData) => void;
+  editarInversion: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   eliminarInversion: (formData: FormData) => void;
 }) {
   const formatEUR = (v: number) => formatMonedaTabla(v, moneda);
@@ -93,6 +93,7 @@ export function InversionesClient({
           rentabilidad_anual_asumida: inv.rentabilidad_anual_asumida,
           isin: inv.isin,
           cuenta_id: inv.cuenta_id,
+          ambito: (inv as { ambito?: string | null }).ambito ?? null,
         } satisfies InversionParaEditar
       }
       onGuardado={() => setEditando(null)}

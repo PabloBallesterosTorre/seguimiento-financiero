@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { mensajeParaUsuario } from "@/lib/errores";
+
+type ResultadoActivo = { ok: true } | { ok: false; error: string };
 
 // Tanda 18: alta, ficha, valoraciones y vínculos de los inmuebles. RLS ya limita todo al
 // usuario; las políticas de `inmuebles` además impiden enlazar una hipoteca ajena.
@@ -34,6 +37,7 @@ function datosFicha(formData: FormData) {
     deuda_id: texto(formData, "deuda_id"),
     fianza: numero(formData, "fianza"),
     ambito: formData.get("ambito") === "conjunto" ? "conjunto" : "personal",
+    cuenta_id: texto(formData, "cuenta_id"),
     notas: texto(formData, "notas"),
     // Glosario: activos (vivienda, vehículo, garaje…). Un activo vendido pasa al histórico
     // con valor 0 y deja de sumar al patrimonio.
@@ -67,22 +71,22 @@ function revalidar(id?: string) {
   revalidatePath("/planificador");
 }
 
-export async function crearInmueble(formData: FormData) {
+export async function crearInmueble(formData: FormData): Promise<ResultadoActivo> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
   const valor = numero(formData, "valor_actual");
   const hoy = new Date().toISOString().slice(0, 10);
 
-  const { data: creado } = await supabase
+  const { data: creado, error } = await supabase
     .from("inmuebles")
     .insert({ usuario_id: user.id, ...datosFicha(formData) })
     .select("id")
-    .single()
-    .throwOnError();
+    .single();
+  if (error || !creado) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido crear el activo.") };
 
   if (valor !== null && valor >= 0) {
     await supabase
@@ -96,11 +100,13 @@ export async function crearInmueble(formData: FormData) {
   redirect(`/inmuebles/${creado.id}`);
 }
 
-export async function actualizarInmueble(formData: FormData) {
+export async function actualizarInmueble(formData: FormData): Promise<ResultadoActivo> {
   const supabase = await createClient();
   const id = formData.get("id") as string;
-  await supabase.from("inmuebles").update(datosFicha(formData)).eq("id", id).throwOnError();
+  const { error } = await supabase.from("inmuebles").update(datosFicha(formData)).eq("id", id);
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido guardar el activo.") };
   revalidar(id);
+  return { ok: true };
 }
 
 export async function eliminarInmueble(formData: FormData) {

@@ -17,7 +17,7 @@ export default async function DeudasPage() {
 
   const [{ data: deudas }, { data: cuentas }, config, ordenInicial] = await Promise.all([
     supabase.from("deudas").select("*").order("created_at", { ascending: true }),
-    supabase.from("cuentas").select("id, nombre, banco_nombre").order("nombre"),
+    supabase.from("cuentas").select("id, nombre, banco_nombre, activa").order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     user ? obtenerOrdenTabla(supabase, user.id, "deudas") : null,
   ]);

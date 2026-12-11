@@ -54,7 +54,7 @@ export default async function InversionesPage() {
       .select("id, descripcion, importe_estimado, tipo, categoria_id, tipo_recurrencia")
       .eq("tipo", "gasto")
       .eq("tipo_recurrencia", "recurrente"),
-    supabase.from("cuentas").select("id, nombre, banco_nombre").order("banco_nombre"),
+    supabase.from("cuentas").select("id, nombre, banco_nombre, ambito, activa").order("banco_nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
   ]);
 

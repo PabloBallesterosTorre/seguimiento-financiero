@@ -8,6 +8,9 @@ import { registrarTraspaso } from "@/lib/traspasos";
 import { reconstruirSaldo } from "@/lib/saldos";
 import { etiquetarPorReglas } from "@/lib/etiquetasServidor";
 import { vincularInmueblesPorCategoria } from "@/lib/inmueblesServidor";
+import { mensajeParaUsuario } from "@/lib/errores";
+
+export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 
 export async function actualizarCategoriaMovimiento(formData: FormData) {
   const supabase = await createClient();
@@ -60,14 +63,14 @@ export async function actualizarCategoriaMovimiento(formData: FormData) {
   revalidatePath("/movimientos");
 }
 
-export async function crearMovimiento(formData: FormData) {
+export async function crearMovimiento(formData: FormData): Promise<ResultadoAccion> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
   const cuenta_id = formData.get("cuenta_id") as string;
   const fecha = formData.get("fecha") as string;
@@ -94,7 +97,9 @@ export async function crearMovimiento(formData: FormData) {
     categoria_id = sugerirCategoria(descripcion, reglas ?? []);
   }
 
-  const { data: creado } = await supabase
+  // Una cuenta cerrada no admite movimientos (glosario v2, mejora 2): la base de datos lo
+  // rechaza y aquí se devuelve su motivo.
+  const { data: creado, error: errorAlta } = await supabase
     .from("movimientos")
     .insert({
       usuario_id: user.id,
@@ -109,8 +114,8 @@ export async function crearMovimiento(formData: FormData) {
       moneda: "EUR",
     })
     .select("id")
-    .single()
-    .throwOnError();
+    .single();
+  if (errorAlta || !creado) return { ok: false, error: mensajeParaUsuario(errorAlta, "No se ha podido guardar el movimiento.") };
 
   // Las etiquetas con patrón, igual que al importar. Como el aprendizaje de reglas de abajo,
   // es una mejora: si falla, el movimiento ya está guardado.
@@ -144,9 +149,8 @@ export async function crearMovimiento(formData: FormData) {
   revalidatePath("/movimientos");
   revalidatePath("/cuentas");
   revalidatePath("/home");
+  return { ok: true };
 }
-
-export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 
 const AVISO_PROPIEDAD =
   "No es un traspaso: las dos cuentas no tienen la misma propiedad. Entre una cuenta personal y una conjunta el dinero sale como gasto de una y entra como ingreso en la otra, y cada uno lleva su categoría.";
@@ -156,6 +160,16 @@ type SupabaseCliente = Awaited<ReturnType<typeof createClient>>;
 async function ambitosDe(supabase: SupabaseCliente, cuentaIds: string[]) {
   const { data } = await supabase.from("cuentas").select("id, ambito").in("id", cuentaIds);
   return new Map((data ?? []).map((c) => [c.id as string, (c.ambito as string) ?? "personal"]));
+}
+
+// Glosario v2, mejora 2: no se hacen traspasos con una cuenta cerrada, ni de origen ni de
+// destino. La base de datos también lo impide; aquí se da el motivo antes de intentarlo.
+async function avisoCuentaCerrada(supabase: SupabaseCliente, cuentaIds: string[]): Promise<string | null> {
+  const { data } = await supabase.from("cuentas").select("nombre, banco_nombre, activa").in("id", cuentaIds);
+  const cerrada = (data ?? []).find((c) => c.activa === false);
+  return cerrada
+    ? `La cuenta ${cerrada.banco_nombre} — ${cerrada.nombre} está cerrada: no se pueden hacer traspasos con ella.`
+    : null;
 }
 
 export async function crearTraspaso(formData: FormData): Promise<ResultadoAccion> {
@@ -177,6 +191,8 @@ export async function crearTraspaso(formData: FormData): Promise<ResultadoAccion
     return { ok: false, error: "Elige dos cuentas distintas y un importe mayor que cero." };
   }
 
+  const cerrada = await avisoCuentaCerrada(supabase, [cuenta_origen_id, cuenta_destino_id]);
+  if (cerrada) return { ok: false, error: cerrada };
   const ambitos = await ambitosDe(supabase, [cuenta_origen_id, cuenta_destino_id]);
   if (ambitos.get(cuenta_origen_id) !== ambitos.get(cuenta_destino_id)) {
     return { ok: false, error: AVISO_PROPIEDAD };
@@ -232,6 +248,8 @@ async function vincularPar(
   if (Math.sign(Number(filas[0].importe)) === Math.sign(Number(filas[1].importe))) {
     return { ok: false, error: "Una pata tiene que ser una salida y la otra una entrada." };
   }
+  const cerrada = await avisoCuentaCerrada(supabase, [filas[0].cuenta_id, filas[1].cuenta_id]);
+  if (cerrada) return { ok: false, error: cerrada };
   const ambitos = await ambitosDe(supabase, [filas[0].cuenta_id, filas[1].cuenta_id]);
   if (ambitos.get(filas[0].cuenta_id) !== ambitos.get(filas[1].cuenta_id)) {
     return { ok: false, error: AVISO_PROPIEDAD };
@@ -308,6 +326,8 @@ export async function marcarComoTraspasoConCuenta(formData: FormData): Promise<R
   if (!mov) return { ok: false, error: "No se encuentra el movimiento." };
   if (mov.cuenta_id === cuentaId) return { ok: false, error: "La otra cuenta tiene que ser distinta." };
 
+  const cerrada = await avisoCuentaCerrada(supabase, [mov.cuenta_id, cuentaId]);
+  if (cerrada) return { ok: false, error: cerrada };
   const ambitos = await ambitosDe(supabase, [mov.cuenta_id, cuentaId]);
   if (ambitos.get(mov.cuenta_id) !== ambitos.get(cuentaId)) return { ok: false, error: AVISO_PROPIEDAD };
 
@@ -446,4 +466,14 @@ export async function actualizarInmuebleMovimiento(movimientoId: string, inmuebl
   revalidatePath("/movimientos");
   revalidatePath("/inmuebles");
   if (inmuebleId) revalidatePath(`/inmuebles/${inmuebleId}`);
+}
+
+// Glosario v2, mejora 4: marca del movimiento para la previsión (como su categoría, no se
+// repite, sí se repite). Solo afecta a lo que se proyecta al futuro.
+export async function actualizarRepeticionMovimiento(movimientoId: string, repeticion: string) {
+  if (!["categoria", "no_se_repite", "se_repite"].includes(repeticion)) return;
+  const supabase = await createClient();
+  await supabase.from("movimientos").update({ repeticion }).eq("id", movimientoId).throwOnError();
+  revalidatePath("/movimientos");
+  revalidatePath("/prevision");
 }

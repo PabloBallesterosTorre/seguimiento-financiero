@@ -49,7 +49,7 @@ export function PrevistosClient({
   cuentas: Cuenta[];
   hoy: string;
   cambiarEstadoPrevisto: (formData: FormData) => void;
-  actualizarMovimientoPrevisto: (formData: FormData) => void;
+  actualizarMovimientoPrevisto: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   eliminarMovimientoPrevisto: (formData: FormData) => void;
   ordenInicial?: OrdenTabla;
 }) {
@@ -138,7 +138,11 @@ export function PrevistosClient({
                   <td colSpan={7} className="px-5 py-5">
                     <MovimientoPrevistoForm
                       action={async (formData) => {
-                        await actualizarMovimientoPrevisto(formData);
+                        const r = await actualizarMovimientoPrevisto(formData);
+                        if (!r.ok) {
+                          window.alert(r.error);
+                          return;
+                        }
                         setEditando(null);
                       }}
                       categorias={categorias}

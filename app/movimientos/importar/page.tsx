@@ -23,7 +23,7 @@ export default async function ImportarPage() {
     { data: inversiones },
     config,
   ] = await Promise.all([
-      supabase.from("cuentas").select("id, nombre, banco_nombre, iban, ambito").eq("activa", true).order("nombre"),
+      supabase.from("cuentas").select("id, nombre, banco_nombre, iban, ambito, activa").order("nombre"),
       supabase.from("categorias").select("id, nombre, categoria_padre_id").order("nombre"),
       supabase.from("reglas_categorizacion").select("patron_descripcion, categoria_id, veces_usada"),
       leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, fecha, importe, descripcion")),
@@ -40,6 +40,11 @@ export default async function ImportarPage() {
     : { activo: false, diaCorte: 25, anclas: [] };
 
   const categoriasOrdenadas = ordenarCategoriasJerarquia(categorias ?? []);
+  // Glosario v2, mejora 2: las cuentas cerradas siguen en la lista, marcadas y al final. Si
+  // se importa en una, la base de datos lo rechaza con un error claro.
+  const cuentasSelector = [...(cuentas ?? [])]
+    .sort((a, b) => Number(b.activa) - Number(a.activa))
+    .map((c) => ({ ...c, nombre: c.activa ? c.nombre : `${c.nombre} (cerrada)` }));
 
   return (
     <>
@@ -58,7 +63,7 @@ export default async function ImportarPage() {
           </p>
         ) : (
           <ImportarCSV
-            cuentas={cuentas ?? []}
+            cuentas={cuentasSelector}
             categorias={categoriasOrdenadas}
             reglas={reglas ?? []}
             existentes={existentes ?? []}

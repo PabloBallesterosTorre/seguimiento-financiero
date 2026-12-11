@@ -51,7 +51,7 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
   const { data: inmueble } = await supabase.from("inmuebles").select("*").eq("id", id).maybeSingle();
   if (!inmueble) notFound();
 
-  const [{ data: deudas }, { data: valoraciones }, { data: etiquetas }, config] = await Promise.all([
+  const [{ data: deudas }, { data: valoraciones }, { data: etiquetas }, config, { data: cuentas }] = await Promise.all([
     supabase
       .from("deudas")
       .select("id, nombre, categoria_id, capital_inicial, capital_pendiente, cuota, tipo_interes, fecha_fin, valor_residual")
@@ -59,6 +59,7 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
     supabase.from("inmueble_valoraciones").select("id, fecha, valor").eq("inmueble_id", id).order("fecha", { ascending: false }),
     supabase.from("etiquetas").select("id, nombre").order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
+    supabase.from("cuentas").select("id, nombre, banco_nombre, ambito, activa").order("banco_nombre"),
   ]);
 
   const moneda = config?.moneda_base ?? "EUR";
@@ -122,6 +123,7 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
     tipo_activo: inmueble.tipo_activo ?? "vivienda",
     fecha_venta: inmueble.fecha_venta ?? null,
     precio_venta: inmueble.precio_venta === null || inmueble.precio_venta === undefined ? null : Number(inmueble.precio_venta),
+    cuenta_id: inmueble.cuenta_id ?? null,
   };
 
   return (
@@ -400,7 +402,7 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
             </dl>
           )}
           <div className="flex flex-wrap items-start gap-3">
-            <EditarFicha action={actualizarInmueble} ficha={ficha} deudas={(deudas ?? []).map((d) => ({ id: d.id, nombre: d.nombre }))} />
+            <EditarFicha action={actualizarInmueble} ficha={ficha} deudas={(deudas ?? []).map((d) => ({ id: d.id, nombre: d.nombre }))} cuentas={cuentas ?? []} />
             <ConfirmForm
               action={eliminarInmueble}
               mensaje={`¿Eliminar "${inmueble.nombre}" y sus valoraciones? Los movimientos se quedan, solo pierden el vínculo. No se puede deshacer.`}

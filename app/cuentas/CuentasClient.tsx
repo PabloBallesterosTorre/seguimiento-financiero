@@ -2,15 +2,19 @@
 
 import { Fragment, useState } from "react";
 import { CuentaForm } from "./CuentaForm";
-import { ConfirmForm } from "@/components/ConfirmForm";
 import { formatMonedaTabla, formatPorcentaje } from "@/lib/formato";
 import { ordenarFilas, type OrdenTabla } from "@/lib/ordenTabla";
 import { useOrdenTabla, ThOrdenable } from "@/components/OrdenTabla";
 import { camposPendientesCuenta } from "@/lib/cuentas";
 import { formatearIban } from "@/lib/iban";
+import Link from "next/link";
+import { LogoBanco } from "@/components/LogoBanco";
+import type { BancoConLogo } from "@/lib/bancos";
 
 type Cuenta = {
   id: string;
+  banco_id?: string | null;
+  activa?: boolean;
   banco_nombre: string;
   nombre: string;
   tipo: string;
@@ -31,18 +35,22 @@ export function CuentasClient({
   moneda,
   crearCuenta,
   actualizarCuenta,
-  eliminarCuenta,
   recalcularSaldoCuenta,
   alternarExclusionInformes,
   cuentasExcluidas,
   desfases = {},
   ordenInicial = null,
+  bancos,
+  abrirNueva = false,
+  bancoInicial = null,
 }: {
   cuentas: Cuenta[];
   moneda: string;
   crearCuenta: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   actualizarCuenta: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
-  eliminarCuenta: (formData: FormData) => void;
+  bancos: BancoConLogo[];
+  abrirNueva?: boolean;
+  bancoInicial?: string | null;
   recalcularSaldoCuenta: (formData: FormData) => void;
   alternarExclusionInformes: (formData: FormData) => void;
   cuentasExcluidas: string[];
@@ -51,7 +59,8 @@ export function CuentasClient({
 }) {
   const excluidas = new Set(cuentasExcluidas);
   const formatEUR = (v: number) => formatMonedaTabla(v, moneda);
-  const [abierto, setAbierto] = useState<"nueva" | string | null>(null);
+  const [abierto, setAbierto] = useState<"nueva" | string | null>(abrirNueva ? "nueva" : null);
+  const logoDe = new Map(bancos.map((b) => [b.id, b.logoUrl]));
   const { orden, toggle } = useOrdenTabla("cuentas", ordenInicial);
 
   const cuentasOrdenadas = ordenarFilas(cuentas, orden, {
@@ -59,6 +68,7 @@ export function CuentasClient({
     cuenta: (c) => c.nombre,
     tipo: (c) => c.tipo,
     propiedad: (c) => c.ambito ?? "personal",
+    estado: (c) => (c.activa === false ? 1 : 0),
     remunerada: (c) => (c.es_remunerada ? Number(c.tipo_interes ?? 0) : null),
     saldo: (c) => Number(c.saldo_actual),
   });
@@ -70,6 +80,8 @@ export function CuentasClient({
     .map((c) => ({
       cuenta: c,
       pendientes: camposPendientesCuenta({
+        banco_id: c.banco_id ?? null,
+        periodicidad_pago_interes: c.periodicidad_pago_interes,
         tipo: c.tipo,
         ambito: c.ambito ?? "personal",
         iban: c.iban,
@@ -165,7 +177,12 @@ export function CuentasClient({
               Cancelar
             </button>
           </div>
-          <CuentaForm action={crearCuenta} onCancelar={() => setAbierto(null)} />
+          <CuentaForm
+            action={crearCuenta}
+            bancos={bancos}
+            bancoInicial={bancoInicial}
+            onCancelar={() => setAbierto(null)}
+          />
         </div>
       ) : (
         <button
@@ -185,6 +202,7 @@ export function CuentasClient({
               <ThOrdenable columna="cuenta" orden={orden} onToggle={toggle}>Cuenta</ThOrdenable>
               <ThOrdenable columna="tipo" orden={orden} onToggle={toggle}>Tipo</ThOrdenable>
               <ThOrdenable columna="propiedad" orden={orden} onToggle={toggle}>Propiedad</ThOrdenable>
+              <ThOrdenable columna="estado" orden={orden} onToggle={toggle}>Estado</ThOrdenable>
               <ThOrdenable columna="remunerada" orden={orden} onToggle={toggle}>Remunerada</ThOrdenable>
               <ThOrdenable columna="saldo" orden={orden} onToggle={toggle} align="right">Saldo</ThOrdenable>
               <th className="px-4 py-3"></th>
@@ -194,10 +212,21 @@ export function CuentasClient({
             {cuentasOrdenadas.map((cuenta) => (
               <Fragment key={cuenta.id}>
                 <tr className="border-t border-border">
-                  <td className="px-4 py-3.5 font-semibold text-ink">{cuenta.banco_nombre}</td>
+                  <td className="px-4 py-3.5 font-semibold text-ink">
+                    <div className="flex items-center gap-2.5">
+                      <LogoBanco
+                        nombre={cuenta.banco_nombre}
+                        url={cuenta.banco_id ? logoDe.get(cuenta.banco_id) ?? null : null}
+                        tamano={28}
+                      />
+                      {cuenta.banco_nombre}
+                    </div>
+                  </td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-ink">{cuenta.nombre}</span>
+                      <Link href={`/cuentas/${cuenta.id}`} className="text-ink hover:text-accent hover:underline">
+                        {cuenta.nombre}
+                      </Link>
                       {/* Cuatro de las siete cuentas estaban excluidas de informes y esta
                           pantalla no lo decía en ninguna parte: había que ir a Configuración
                           para saberlo, siendo un estado que cambia lo que se ve en media
@@ -227,6 +256,13 @@ export function CuentasClient({
                       </>
                     ) : (
                       "Personal"
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    {cuenta.activa === false ? (
+                      <span className="rounded-full bg-chip px-2 py-0.5 text-[11px] font-semibold text-ink-tertiary">Cerrada</span>
+                    ) : (
+                      <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">Abierta</span>
                     )}
                   </td>
                   <td className="px-4 py-3.5 text-ink-secondary">
@@ -264,23 +300,17 @@ export function CuentasClient({
                     >
                       Editar
                     </button>
-                    <ConfirmForm
-                      action={eliminarCuenta}
-                      mensaje={`¿Seguro que quieres eliminar la cuenta "${cuenta.banco_nombre} — ${cuenta.nombre}"? Se borrarán también todos sus movimientos. Esta acción no se puede deshacer.`}
-                      className="inline"
-                    >
-                      <input type="hidden" name="id" value={cuenta.id} />
-                      <button className="text-[13px] font-semibold text-faint hover:text-danger" type="submit">
-                        Eliminar
-                      </button>
-                    </ConfirmForm>
+                    <Link href={`/cuentas/${cuenta.id}`} className="text-[13px] font-semibold text-ink-tertiary hover:text-ink">
+                      Ficha
+                    </Link>
                   </td>
                 </tr>
                 {abierto === cuenta.id && (
                   <tr className="border-t border-border bg-page">
-                    <td colSpan={7} className="px-4 py-5">
+                    <td colSpan={8} className="px-4 py-5">
                       <CuentaForm
                         cuenta={cuenta}
+                        bancos={bancos}
                         action={actualizarCuenta}
                         onCancelar={() => setAbierto(null)}
                       />
@@ -291,7 +321,7 @@ export function CuentasClient({
             ))}
             {cuentas.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-ink-tertiary">
+                <td colSpan={8} className="px-4 py-6 text-center text-ink-tertiary">
                   Todavía no has dado de alta ninguna cuenta.
                 </td>
               </tr>
@@ -300,7 +330,7 @@ export function CuentasClient({
           {cuentas.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-border-strong bg-chip/60">
-                <td colSpan={5} className="px-4 py-3 text-[13px] font-semibold text-ink">
+                <td colSpan={6} className="px-4 py-3 text-[13px] font-semibold text-ink">
                   Total
                   {totalIncluidas !== totalTodas && (
                     <span className="ml-1.5 font-normal text-ink-tertiary">

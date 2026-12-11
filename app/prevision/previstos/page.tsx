@@ -30,13 +30,17 @@ export default async function PrevistosPage() {
     await Promise.all([
       supabase.from("movimientos_previstos").select("*").order("created_at", { ascending: false }),
       supabase.from("categorias").select("id, nombre, categoria_padre_id").order("nombre"),
-      supabase.from("cuentas").select("id, nombre, banco_nombre").eq("activa", true).order("nombre"),
+      supabase.from("cuentas").select("id, nombre, banco_nombre, activa").order("nombre"),
       leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha").in("tipo", ["ingreso", "gasto"]).gte("fecha", desde.toISOString().slice(0, 10))),
       user ? obtenerConfiguracion(supabase, user.id) : null,
       user ? obtenerOrdenTabla(supabase, user.id, "movimientos_previstos") : null,
     ]);
 
   const moneda = config?.moneda_base ?? "EUR";
+  // Las cuentas cerradas siguen en el selector, marcadas y al final (glosario v2, mejora 2).
+  const cuentasSelector = [...(cuentas ?? [])]
+    .sort((a, b) => Number(b.activa) - Number(a.activa))
+    .map((c) => ({ ...c, nombre: c.activa ? c.nombre : `${c.nombre} (cerrada)` }));
   const categoriaPadreId = new Map((categorias ?? []).map((c) => [c.id, c.categoria_padre_id as string | null]));
   const categoriaEfectiva = (id: string) => categoriaPadreId.get(id) ?? id;
   const historico = (historicoRaw ?? []) as MovimientoHistorico[];
@@ -104,7 +108,7 @@ export default async function PrevistosPage() {
         <NuevoPrevisto
           action={crearMovimientoPrevisto}
           categorias={categoriasOrdenadas}
-          cuentas={cuentas ?? []}
+          cuentas={cuentasSelector}
           hoy={hoy}
         />
 
@@ -112,7 +116,7 @@ export default async function PrevistosPage() {
           filas={filas}
           moneda={moneda}
           categorias={categoriasOrdenadas}
-          cuentas={cuentas ?? []}
+          cuentas={cuentasSelector}
           hoy={hoy}
           cambiarEstadoPrevisto={cambiarEstadoPrevisto}
           actualizarMovimientoPrevisto={actualizarMovimientoPrevisto}

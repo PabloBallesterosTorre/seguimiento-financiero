@@ -5,6 +5,9 @@ import { ibanValido, normalizarIban } from "./iban";
 // "fichas incompletas" de la pantalla de Cuentas usen exactamente el mismo criterio.
 
 export type DatosCuenta = {
+  // Banco elegido del apartado Bancos. Opcional en el tipo para las comprobaciones que no
+  // lo miran; `validarCuenta` lo exige cuando viene en los datos del formulario.
+  banco_id?: string | null;
   tipo: string;
   ambito: string;
   iban: string | null;
@@ -12,10 +15,14 @@ export type DatosCuenta = {
   otro_propietario: string | null;
   es_remunerada: boolean;
   tipo_interes: number | null;
+  // Cada cuánto abona el banco los intereses. La estimación de intereses la usa para saber
+  // cuándo empiezan a producir interés (glosario v2, mejora 3).
+  periodicidad_pago_interes?: string | null;
 };
 
 // Devuelve el primer problema que impide guardar la cuenta, o null si está bien.
 export function validarCuenta(c: DatosCuenta): string | null {
+  if ("banco_id" in c && !c.banco_id) return "Elige el banco de la cuenta.";
   // Dos tipos de cuenta, y nada más: "conjunta" no es un tipo sino la propiedad (punto 7).
   if (c.tipo !== "corriente" && c.tipo !== "ahorro") {
     return "El tipo de cuenta tiene que ser corriente (a la vista) o de ahorro / remunerada.";
@@ -33,6 +40,9 @@ export function validarCuenta(c: DatosCuenta): string | null {
   if (c.es_remunerada && (c.tipo_interes === null || !Number.isFinite(c.tipo_interes) || c.tipo_interes < 0)) {
     return "Una cuenta remunerada necesita su tipo de interés para poder prever los intereses.";
   }
+  if (c.es_remunerada && "periodicidad_pago_interes" in c && !c.periodicidad_pago_interes) {
+    return "Una cuenta remunerada necesita la periodicidad con la que se pagan los intereses.";
+  }
   return null;
 }
 
@@ -41,11 +51,15 @@ export function validarCuenta(c: DatosCuenta): string | null {
 // que las cuentas dadas de alta antes de estas reglas se completen sin romperlas.
 export function camposPendientesCuenta(c: DatosCuenta): string[] {
   const pendientes: string[] = [];
+  if ("banco_id" in c && !c.banco_id) pendientes.push("banco");
   if (c.tipo !== "corriente" && c.tipo !== "ahorro") pendientes.push("tipo (corriente o ahorro)");
   if (!c.sin_iban && !c.iban) pendientes.push("IBAN");
   else if (!c.sin_iban && c.iban && !ibanValido(c.iban)) pendientes.push("IBAN válido");
   if (c.ambito === "conjunto" && !c.otro_propietario?.trim()) pendientes.push("otro propietario");
   if (c.es_remunerada && c.tipo_interes === null) pendientes.push("tipo de interés");
+  if (c.es_remunerada && "periodicidad_pago_interes" in c && !c.periodicidad_pago_interes) {
+    pendientes.push("periodicidad de pago de intereses");
+  }
   return pendientes;
 }
 

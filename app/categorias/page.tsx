@@ -25,13 +25,19 @@ export default async function CategoriasPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: categorias }, config, { data: movimientos }, { data: etiquetasRaw }] = await Promise.all([
-    supabase.from("categorias").select("id, nombre, categoria_padre_id, es_categoria_inversion, bloque").order("nombre"),
+  const [{ data: categorias }, config, { data: movimientos }, { data: etiquetasRaw }, { data: cuentas }] = await Promise.all([
+    supabase
+      .from("categorias")
+      .select(
+        "id, nombre, categoria_padre_id, es_categoria_inversion, bloque, no_se_repite, importe_fijo, tipo_importe_fijo, mes_importe_fijo, cuenta_importe_fijo_id"
+      )
+      .order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     leerTodas(() => supabase.from("movimientos").select("id, categoria_id, subcategoria_id")),
     // El recuento sale agregado de la base de datos y no contando filas aquí: la tabla de
     // unión puede pasar de las 1000 filas que devuelve una consulta normal.
     supabase.from("etiquetas").select("id, nombre, patron, movimiento_etiquetas(count)").order("nombre"),
+    supabase.from("cuentas").select("id, nombre, banco_nombre, activa").order("nombre"),
   ]);
 
   const etiquetas: EtiquetaEnGestion[] = (etiquetasRaw ?? []).map((e) => ({
@@ -80,6 +86,10 @@ export default async function CategoriasPage() {
           crearCategoriasSugeridas={crearCategoriasSugeridas}
           obtenerMovimientosDeCategoria={obtenerMovimientosDeCategoria}
           usos={Object.fromEntries(usos)}
+          cuentas={(cuentas ?? []).map((c) => ({
+            id: c.id,
+            label: `${c.banco_nombre} — ${c.nombre}${c.activa ? "" : " (cerrada)"}`,
+          }))}
           moneda={config?.moneda_base ?? "EUR"}
         />
       </main>

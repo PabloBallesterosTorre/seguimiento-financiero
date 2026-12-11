@@ -6,24 +6,30 @@ import { obtenerOrdenTabla } from "@/lib/ordenTabla";
 import {
   crearCuenta,
   actualizarCuenta,
-  eliminarCuenta,
   recalcularSaldoCuenta,
   alternarExclusionInformes,
 } from "./actions";
 import { CuentasClient } from "./CuentasClient";
 import { diagnosticarSaldos } from "@/lib/saldos";
+import { leerBancos } from "@/lib/bancos";
 
-export default async function CuentasPage() {
+export default async function CuentasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ nueva?: string; banco?: string }>;
+}) {
+  const { nueva, banco } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: cuentas }, config, ordenInicial, { data: movimientos }] = await Promise.all([
+  const [{ data: cuentas }, config, ordenInicial, { data: movimientos }, bancos] = await Promise.all([
     supabase.from("cuentas").select("*").order("created_at", { ascending: true }),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     user ? obtenerOrdenTabla(supabase, user.id, "cuentas") : null,
     leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, importe")),
+    leerBancos(supabase),
   ]);
 
   // El saldo guardado debería ser siempre saldo_inicial + suma de movimientos. Se
@@ -49,7 +55,9 @@ export default async function CuentasPage() {
           moneda={config?.moneda_base ?? "EUR"}
           crearCuenta={crearCuenta}
           actualizarCuenta={actualizarCuenta}
-          eliminarCuenta={eliminarCuenta}
+          bancos={bancos}
+          abrirNueva={nueva === "1"}
+          bancoInicial={banco ?? null}
           recalcularSaldoCuenta={recalcularSaldoCuenta}
           alternarExclusionInformes={alternarExclusionInformes}
           cuentasExcluidas={config?.cuentas_excluidas_informes ?? []}

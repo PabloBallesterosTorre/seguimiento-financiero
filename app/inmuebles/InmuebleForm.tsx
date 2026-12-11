@@ -37,11 +37,34 @@ export type FichaInmueble = {
   tipo_activo?: string | null;
   fecha_venta?: string | null;
   precio_venta?: number | null;
+  cuenta_id?: string | null;
 };
+
+export type CuentaActivoOption = { id: string; nombre: string; banco_nombre: string; ambito: string | null; activa: boolean };
+type ResultadoActivo = { ok: boolean; error?: string } | void;
+
+function ErrorActivo({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="rounded-btn bg-danger/10 px-3 py-2.5 text-[13px] font-semibold text-danger">
+      {error}
+    </p>
+  );
+}
 
 // Formulario de la ficha, compartido por el alta y la edición. El valor actual solo se pide
 // en el alta: después cambia con "Registrar valoración", que guarda el historial.
-function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deudas: DeudaOption[]; conValor: boolean }) {
+function CamposFicha({
+  ficha,
+  deudas,
+  cuentas,
+  conValor,
+}: {
+  ficha?: FichaInmueble;
+  deudas: DeudaOption[];
+  cuentas: CuentaActivoOption[];
+  conValor: boolean;
+}) {
   const v = (n: number | null | undefined) => (n === null || n === undefined ? undefined : n);
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -82,7 +105,7 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
         <input name="fecha_compra" type="date" defaultValue={ficha?.fecha_compra ?? ""} className={inputClass} />
       </div>
       <div>
-        <label className={labelClass}>Precio de compra</label>
+        <label className={labelClass}>Valor de adquisición</label>
         <input name="precio_compra" type="number" step="0.01" min="0" defaultValue={v(ficha?.precio_compra)} placeholder="Al 100 %" className={inputClass} />
       </div>
       <div>
@@ -91,7 +114,7 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
       </div>
       {conValor && (
         <div>
-          <label className={labelClass}>Valor actual estimado</label>
+          <label className={labelClass}>Valor actual</label>
           <input name="valor_actual" type="number" step="0.01" min="0" placeholder="Al 100 %" className={inputClass} />
           <p className="mt-1.5 text-xs text-ink-tertiary">Lo que valdría el activo entero hoy (lo introduces tú).</p>
         </div>
@@ -126,10 +149,24 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
         <input name="fianza" type="number" step="0.01" min="0" defaultValue={v(ficha?.fianza)} placeholder="Si está alquilado" className={inputClass} />
       </div>
       <div>
-        <label className={labelClass}>Ámbito</label>
+        <label className={labelClass}>Propiedad</label>
         <select name="ambito" defaultValue={ficha?.ambito ?? "personal"} className={inputClass}>
           <option value="personal">Personal</option>
-          <option value="conjunto">Conjunto</option>
+          <option value="conjunto">Conjunta</option>
+        </select>
+        <p className="mt-1.5 text-xs text-ink-tertiary">Si tiene cuenta, tiene que ser la misma propiedad que la de la cuenta.</p>
+      </div>
+      <div>
+        {/* Glosario v2, mejora 4: el activo puede ir ligado a una cuenta (la de sus gastos e ingresos). */}
+        <label className={labelClass}>Cuenta</label>
+        <select name="cuenta_id" defaultValue={ficha?.cuenta_id ?? ""} className={inputClass}>
+          <option value="">Sin cuenta</option>
+          {cuentas.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.banco_nombre} — {c.nombre}
+              {c.activa ? "" : " (cerrada)"}
+            </option>
+          ))}
         </select>
       </div>
       {!conValor && (
@@ -153,8 +190,17 @@ function CamposFicha({ ficha, deudas, conValor }: { ficha?: FichaInmueble; deuda
   );
 }
 
-export function NuevoInmueble({ action, deudas }: { action: (formData: FormData) => void; deudas: DeudaOption[] }) {
+export function NuevoInmueble({
+  action,
+  deudas,
+  cuentas,
+}: {
+  action: (formData: FormData) => Promise<ResultadoActivo>;
+  deudas: DeudaOption[];
+  cuentas: CuentaActivoOption[];
+}) {
   const [abierto, setAbierto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!abierto) {
     return (
       <button type="button" onClick={() => setAbierto(true)} className={btnPrimaryClass}>
@@ -163,14 +209,21 @@ export function NuevoInmueble({ action, deudas }: { action: (formData: FormData)
     );
   }
   return (
-    <form action={action} className={`${cardClass} space-y-5`}>
+    <form
+      action={async (formData) => {
+        const r = await action(formData);
+        setError(r && !r.ok ? (r.error ?? "No se ha podido guardar.") : null);
+      }}
+      className={`${cardClass} space-y-5`}
+    >
       <div className="flex items-center justify-between">
         <h2 className="font-sora text-base font-semibold text-ink">Nuevo activo</h2>
         <button type="button" onClick={() => setAbierto(false)} className="text-[13px] font-semibold text-ink-tertiary hover:text-ink">
           Cancelar
         </button>
       </div>
-      <CamposFicha deudas={deudas} conValor />
+      <CamposFicha deudas={deudas} cuentas={cuentas} conValor />
+      <ErrorActivo error={error} />
       <button type="submit" className={btnPrimaryClass}>
         Guardar activo
       </button>
@@ -182,12 +235,15 @@ export function EditarFicha({
   action,
   ficha,
   deudas,
+  cuentas,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<ResultadoActivo>;
   ficha: FichaInmueble;
   deudas: DeudaOption[];
+  cuentas: CuentaActivoOption[];
 }) {
   const [abierto, setAbierto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!abierto) {
     return (
       <button type="button" onClick={() => setAbierto(true)} className={btnSecondaryClass}>
@@ -198,7 +254,12 @@ export function EditarFicha({
   return (
     <form
       action={async (formData) => {
-        await action(formData);
+        const r = await action(formData);
+        if (r && !r.ok) {
+          setError(r.error ?? "No se ha podido guardar.");
+          return;
+        }
+        setError(null);
         setAbierto(false);
       }}
       className={`${cardClass} space-y-5`}
@@ -210,7 +271,8 @@ export function EditarFicha({
           Cancelar
         </button>
       </div>
-      <CamposFicha ficha={ficha} deudas={deudas} conValor={false} />
+      <CamposFicha ficha={ficha} deudas={deudas} cuentas={cuentas} conValor={false} />
+      <ErrorActivo error={error} />
       <button type="submit" className={btnPrimaryClass}>
         Guardar cambios
       </button>

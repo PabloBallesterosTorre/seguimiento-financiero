@@ -24,8 +24,15 @@ function InfoCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default async function DeudaDetallePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DeudaDetallePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { id } = await params;
+  const { error: errorCuenta } = await searchParams;
   const supabase = await createClient();
 
   const {
@@ -41,7 +48,7 @@ export default async function DeudaDetallePage({ params }: { params: Promise<{ i
       : Promise.resolve({ data: null }),
     supabase.from("amortizaciones_extra").select("*").eq("deuda_id", id).order("fecha", { ascending: false }),
     user ? obtenerConfiguracion(supabase, user.id) : null,
-    supabase.from("cuentas").select("id, nombre, banco_nombre").order("nombre"),
+    supabase.from("cuentas").select("id, nombre, banco_nombre, activa").order("nombre"),
   ]);
 
   const formatEUR = (v: number) => formatMoneda(v, config?.moneda_base ?? "EUR");
@@ -94,6 +101,7 @@ export default async function DeudaDetallePage({ params }: { params: Promise<{ i
             {(cuentas ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
+                {c.activa === false ? " (cerrada)" : ""}
               </option>
             ))}
           </select>
@@ -101,6 +109,11 @@ export default async function DeudaDetallePage({ params }: { params: Promise<{ i
             Guardar
           </button>
         </form>
+        {errorCuenta && (
+          <p role="alert" className="rounded-btn bg-danger/10 px-3 py-2.5 text-[13px] font-semibold text-danger">
+            {errorCuenta}
+          </p>
+        )}
 
         {categoriaPago && (
           <p className="text-xs text-ink-tertiary">

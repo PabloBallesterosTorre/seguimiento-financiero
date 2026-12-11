@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { reconstruirSaldo } from "@/lib/saldos";
 import { normalizarIbanOpcional, validarCuenta } from "@/lib/cuentas";
+import { mensajeParaUsuario } from "@/lib/errores";
 
 // Datos descriptivos de la cuenta. Deliberadamente NO incluye el saldo: editar una
 // cuenta (para corregir el nombre, añadir el IBAN o marcarla como remunerada) no debe
@@ -20,7 +21,9 @@ function leerCamposCuenta(formData: FormData) {
   const otroPropietario = ((formData.get("otro_propietario") as string) ?? "").trim();
 
   return {
-    banco_nombre: formData.get("banco") as string,
+    // El banco se elige del apartado Bancos (glosario v2, mejora 1). El nombre del banco que
+    // se guarda en la cuenta lo copia la base de datos desde aquí.
+    banco_id: ((formData.get("banco_id") as string) || "").trim() || null,
     nombre: formData.get("nombre") as string,
     tipo: formData.get("tipo") as string,
     ambito,
@@ -56,17 +59,15 @@ export async function crearCuenta(formData: FormData): Promise<ResultadoCuenta> 
   // se mueve, lo que permite comprobar en cualquier momento que uno se deduce del otro.
   const saldoInicial = Number(formData.get("saldo_actual") ?? 0);
 
-  await supabase
-    .from("cuentas")
-    .insert({
-      usuario_id: user.id,
-      ...campos,
-      saldo_inicial: saldoInicial,
-      saldo_actual: saldoInicial,
-      moneda: "EUR",
-      activa: true,
-    })
-    .throwOnError();
+  const { error: errorAlta } = await supabase.from("cuentas").insert({
+    usuario_id: user.id,
+    ...campos,
+    saldo_inicial: saldoInicial,
+    saldo_actual: saldoInicial,
+    moneda: "EUR",
+    activa: true,
+  });
+  if (errorAlta) return { ok: false, error: mensajeParaUsuario(errorAlta, "No se ha podido crear la cuenta.") };
 
   revalidatePath("/cuentas");
   revalidatePath("/home");
@@ -81,9 +82,11 @@ export async function actualizarCuenta(formData: FormData): Promise<ResultadoCue
   const error = validarCuenta(campos);
   if (error) return { ok: false, error };
 
-  await supabase.from("cuentas").update(campos).eq("id", id).throwOnError();
+  const { error: errorCambio } = await supabase.from("cuentas").update(campos).eq("id", id);
+  if (errorCambio) return { ok: false, error: mensajeParaUsuario(errorCambio, "No se ha podido guardar la cuenta.") };
 
   revalidatePath("/cuentas");
+  revalidatePath(`/cuentas/${id}`);
   revalidatePath("/home");
   revalidatePath("/movimientos");
   return { ok: true };
@@ -108,14 +111,24 @@ export async function recalcularSaldoCuenta(formData: FormData) {
   revalidatePath("/planificador");
 }
 
-export async function eliminarCuenta(formData: FormData) {
+// Estado de la cuenta: abierta o cerrada (glosario v2, mejora 2). Las cuentas no se
+// eliminan. Solo se cierra a mano, desde su ficha, y la base de datos comprueba las
+// condiciones (saldo a cero y ninguna deuda pagándose desde ella): así no hay forma de
+// saltárselas. Reabrir no tiene condiciones.
+export async function cambiarEstadoCuenta(formData: FormData): Promise<ResultadoCuenta> {
   const supabase = await createClient();
   const id = formData.get("id") as string;
+  const estado = formData.get("estado") as string;
+  if (!id || (estado !== "abierta" && estado !== "cerrada")) return { ok: false, error: "Estado no válido." };
 
-  await supabase.from("cuentas").delete().eq("id", id).throwOnError();
+  const { error } = await supabase.from("cuentas").update({ activa: estado === "abierta" }).eq("id", id);
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido cambiar el estado de la cuenta.") };
 
   revalidatePath("/cuentas");
+  revalidatePath(`/cuentas/${id}`);
+  revalidatePath("/movimientos");
   revalidatePath("/home");
+  return { ok: true };
 }
 
 // Incluir o excluir una cuenta de los informes desde la propia pantalla de Cuentas.

@@ -3,46 +3,89 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Bloque } from "@/lib/regla503020";
+import { mensajeParaUsuario } from "@/lib/errores";
+
+export type ResultadoCategoria = { ok: true } | { ok: false; error: string };
 
 const BLOQUES_VALIDOS: Bloque[] = ["ingreso", "necesario", "capricho"];
 
 function leerCamposCategoria(formData: FormData) {
   const bloque = formData.get("bloque") as string;
+  // Glosario v2, mejora 4: para la previsión. "No se repite" excluye la categoría entera de
+  // lo que se proyecta; el importe fijado (el bonus) sustituye a su histórico, en un mes y
+  // una cuenta concretos.
+  const conImporteFijo = formData.get("con_importe_fijo") === "on";
+  const importe = Number(formData.get("importe_fijo") ?? 0);
+  const mes = Number(formData.get("mes_importe_fijo") ?? 0);
+  const tipo = formData.get("tipo_importe_fijo") === "gasto" ? "gasto" : "ingreso";
+  const cuenta = ((formData.get("cuenta_importe_fijo_id") as string) || "").trim() || null;
   return {
     nombre: formData.get("nombre") as string,
     categoria_padre_id: (formData.get("categoria_padre_id") as string) || null,
     es_categoria_inversion: formData.get("es_categoria_inversion") === "on",
     bloque: BLOQUES_VALIDOS.includes(bloque as Bloque) ? (bloque as Bloque) : null,
+    no_se_repite: formData.get("no_se_repite") === "on",
+    importe_fijo: conImporteFijo ? importe : null,
+    tipo_importe_fijo: conImporteFijo ? tipo : null,
+    mes_importe_fijo: conImporteFijo ? mes : null,
+    cuenta_importe_fijo_id: conImporteFijo ? cuenta : null,
   };
 }
 
-export async function crearCategoria(formData: FormData) {
+function validarCampos(c: ReturnType<typeof leerCamposCategoria>): string | null {
+  if (c.importe_fijo === null) return null;
+  if (!Number.isFinite(c.importe_fijo) || c.importe_fijo <= 0) return "El importe fijado tiene que ser mayor que cero.";
+  if (!c.mes_importe_fijo || c.mes_importe_fijo < 1 || c.mes_importe_fijo > 12) return "Elige el mes del importe fijado.";
+  if (!c.cuenta_importe_fijo_id) return "Elige la cuenta del importe fijado (por ejemplo, la de la nómina).";
+  return null;
+}
+
+async function cuentaCerrada(supabase: Awaited<ReturnType<typeof createClient>>, id: string | null): Promise<boolean> {
+  if (!id) return false;
+  const { data } = await supabase.from("cuentas").select("activa").eq("id", id).maybeSingle();
+  return data?.activa === false;
+}
+
+export async function crearCategoria(formData: FormData): Promise<ResultadoCategoria> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
-  await supabase
-    .from("categorias")
-    .insert({
-      usuario_id: user.id,
-      ...leerCamposCategoria(formData),
-    })
-    .throwOnError();
+  const campos = leerCamposCategoria(formData);
+  const invalido = validarCampos(campos);
+  if (invalido) return { ok: false, error: invalido };
+  if (await cuentaCerrada(supabase, campos.cuenta_importe_fijo_id)) {
+    return { ok: false, error: "La cuenta del importe fijado está cerrada." };
+  }
+
+  const { error } = await supabase.from("categorias").insert({ usuario_id: user.id, ...campos });
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido crear la categoría.") };
 
   revalidatePath("/categorias");
+  return { ok: true };
 }
 
-export async function actualizarCategoria(formData: FormData) {
+export async function actualizarCategoria(formData: FormData): Promise<ResultadoCategoria> {
   const supabase = await createClient();
   const id = formData.get("id") as string;
 
-  await supabase.from("categorias").update(leerCamposCategoria(formData)).eq("id", id).throwOnError();
+  const campos = leerCamposCategoria(formData);
+  const invalido = validarCampos(campos);
+  if (invalido) return { ok: false, error: invalido };
+  if (await cuentaCerrada(supabase, campos.cuenta_importe_fijo_id)) {
+    return { ok: false, error: "La cuenta del importe fijado está cerrada." };
+  }
+
+  const { error } = await supabase.from("categorias").update(campos).eq("id", id);
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido guardar la categoría.") };
 
   revalidatePath("/categorias");
+  revalidatePath("/prevision");
+  return { ok: true };
 }
 
 export async function eliminarCategoria(formData: FormData) {

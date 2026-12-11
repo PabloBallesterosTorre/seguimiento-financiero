@@ -2,15 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { mensajeParaUsuario } from "@/lib/errores";
 
-export async function crearMovimientoPrevisto(formData: FormData) {
+export type ResultadoPrevisto = { ok: true } | { ok: false; error: string };
+
+// Un apunte futuro concreto (una sola vez) lleva cuenta, como cualquier movimiento (glosario
+// v2, mejora 4): de ella sale su vista personal o conjunta. Una cuenta cerrada no admite
+// apuntes; eso lo comprueba la base de datos.
+const AVISO_SIN_CUENTA = "Un apunte de una sola vez necesita su cuenta, como cualquier movimiento.";
+
+// Para los formularios que no muestran el resultado (sugerencias de previsión).
+export async function crearMovimientoPrevistoSinResultado(formData: FormData): Promise<void> {
+  await crearMovimientoPrevisto(formData);
+}
+
+export async function crearMovimientoPrevisto(formData: FormData): Promise<ResultadoPrevisto> {
   const supabase = await createClient();
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return;
+  if (!user) return { ok: false, error: "Sesión caducada." };
 
   const descripcion = formData.get("descripcion") as string;
   const tipo = formData.get("tipo") as string;
@@ -30,8 +43,9 @@ export async function crearMovimientoPrevisto(formData: FormData) {
   // Presupuesto de categoría en vez de transacción esperada: ver migración 0030 y
   // ocurrenciasPendientesEnMes.
   const es_presupuesto = formData.get("es_presupuesto") === "on";
+  if (tipo_recurrencia === "unica_vez" && !cuenta_id) return { ok: false, error: AVISO_SIN_CUENTA };
 
-  await supabase
+  const { error } = await supabase
     .from("movimientos_previstos")
     .insert({
       usuario_id: user.id,
@@ -50,14 +64,15 @@ export async function crearMovimientoPrevisto(formData: FormData) {
       estado: "activo",
       origen_calculo,
       es_presupuesto,
-    })
-    .throwOnError();
+    });
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido guardar la previsión.") };
 
   revalidatePath("/prevision");
   revalidatePath("/prevision/previstos");
+  return { ok: true };
 }
 
-export async function actualizarMovimientoPrevisto(formData: FormData) {
+export async function actualizarMovimientoPrevisto(formData: FormData): Promise<ResultadoPrevisto> {
   const supabase = await createClient();
   const id = formData.get("id") as string;
 
@@ -76,8 +91,9 @@ export async function actualizarMovimientoPrevisto(formData: FormData) {
   const fecha_inicio = (formData.get("fecha_inicio") as string) || null;
   const fecha_fin = (formData.get("fecha_fin") as string) || null;
   const es_presupuesto = formData.get("es_presupuesto") === "on";
+  if (tipo_recurrencia === "unica_vez" && !cuenta_id) return { ok: false, error: AVISO_SIN_CUENTA };
 
-  await supabase
+  const { error } = await supabase
     .from("movimientos_previstos")
     .update({
       descripcion,
@@ -94,11 +110,12 @@ export async function actualizarMovimientoPrevisto(formData: FormData) {
       fecha_fin: tipo_recurrencia === "recurrente" ? fecha_fin : null,
       es_presupuesto,
     })
-    .eq("id", id)
-    .throwOnError();
+    .eq("id", id);
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido guardar la previsión.") };
 
   revalidatePath("/prevision");
   revalidatePath("/prevision/previstos");
+  return { ok: true };
 }
 
 export async function cambiarEstadoPrevisto(formData: FormData) {

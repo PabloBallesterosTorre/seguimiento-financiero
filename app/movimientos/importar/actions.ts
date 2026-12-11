@@ -138,7 +138,8 @@ export async function importarMovimientos(cuenta_id: string, filas: FilaImportar
   };
 }
 
-export async function importarTraspasos(cuentaId: string, filas: FilaTraspasoImportar[]) {
+export async function importarTraspasos(cuentaId: string, filasArchivo: FilaTraspasoImportar[]) {
+  let filas = filasArchivo;
   const supabase = await createClient();
 
   const {
@@ -147,6 +148,23 @@ export async function importarTraspasos(cuentaId: string, filas: FilaTraspasoImp
 
   if (!user) return { ok: false as const, error: "No autenticado." };
   if (filas.length === 0) return { ok: false as const, error: "No hay traspasos que importar." };
+
+  // Glosario v2, mejora 2: no hay traspasos con una cuenta cerrada. Las filas cuya otra
+  // cuenta está cerrada no se importan y se listan; el resto del archivo entra igual.
+  const { data: cerradas } = await supabase
+    .from("cuentas")
+    .select("id")
+    .eq("activa", false)
+    .in("id", [cuentaId, ...filas.map((f) => f.cuentaContraparteId)]);
+  const idsCerradas = new Set((cerradas ?? []).map((c) => c.id as string));
+  if (idsCerradas.has(cuentaId)) {
+    return { ok: false as const, error: "La cuenta está cerrada: no admite movimientos ni traspasos." };
+  }
+  const rechazados = filas
+    .filter((f) => idsCerradas.has(f.cuentaContraparteId))
+    .map((f) => `${f.fecha} ${f.descripcion} (${f.importe})`);
+  filas = filas.filter((f) => !idsCerradas.has(f.cuentaContraparteId));
+  if (filas.length === 0) return { ok: true as const, importados: 0, rechazados };
 
   // Igual que arriba: las dos filas de cada traspaso y los saldos de ambas cuentas entran
   // en una sola transacción, para que nunca quede medio traspaso registrado.
@@ -170,5 +188,5 @@ export async function importarTraspasos(cuentaId: string, filas: FilaTraspasoImp
   revalidatePath("/cuentas");
   revalidatePath("/home");
 
-  return { ok: true as const, importados: (data as { importados: number }).importados };
+  return { ok: true as const, importados: (data as { importados: number }).importados, rechazados };
 }
