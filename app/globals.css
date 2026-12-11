@@ -2,9 +2,75 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Paleta en variables (M-01). Los valores con canales sueltos ("42 120 214") se consumen
+   como `rgb(var(--color-x) / alfa)` desde tailwind.config.ts; los que ya traen
+   transparencia van completos. El tema oscuro sigue al modo oscuro de Claude: gris carbón
+   cálido en vez de negro puro, la barra lateral un punto más oscura que el fondo, tarjetas
+   un punto más claras, y el mismo azul de acento en los dos temas. */
 :root {
-  --background: #f9f9f7;
-  --foreground: #0b0b0b;
+  color-scheme: light;
+  --color-page: 249 249 247;
+  --color-sidebar: 243 242 238;
+  --color-surface: 255 255 255;
+  --color-ink: 11 11 11;
+  --color-on-ink: 255 255 255;
+  --color-ink-secondary: 82 81 78;
+  --color-ink-tertiary: 137 135 129;
+  --color-accent: 42 120 214;
+  --color-accent-hover: 37 105 191;
+  --color-accent-soft: rgba(42, 120, 214, 0.12);
+  --color-success: 12 163 12;
+  --color-danger: 208 59 59;
+  --color-forecast: 237 161 0;
+  --color-actual: 27 175 122;
+  --color-capricho: 163 111 0;
+  --color-capricho-soft: #fdf1d6;
+  --color-serie-azul: 79 124 172;
+  --color-border: rgba(11, 11, 11, 0.08);
+  --color-border-strong: rgba(11, 11, 11, 0.14);
+  --color-divider: 225 224 217;
+  --color-gridline: 195 194 183;
+  --color-chip: 238 237 232;
+  --color-field: 252 252 251;
+  --color-faint: 184 182 174;
+  --sombra-card: 0 1px 2px rgba(11, 11, 11, 0.04);
+
+  /* Compatibilidad con el nombre antiguo. */
+  --background: rgb(var(--color-page));
+  --foreground: rgb(var(--color-ink));
+}
+
+.dark {
+  color-scheme: dark;
+  --color-page: 38 38 36; /* #262624 */
+  --color-sidebar: 31 30 29; /* #1f1e1d */
+  --color-surface: 48 48 46; /* #30302e */
+  --color-ink: 245 244 239; /* #f5f4ef */
+  --color-on-ink: 31 30 29;
+  --color-ink-secondary: 194 192 182;
+  --color-ink-tertiary: 154 152 143;
+  --color-accent: 42 120 214; /* #2a78d6, igual que en claro */
+  --color-accent-hover: 61 138 230;
+  --color-accent-soft: rgba(42, 120, 214, 0.22);
+  --color-success: 86 196 104;
+  --color-danger: 236 112 106;
+  --color-forecast: 240 180 41;
+  --color-actual: 60 196 143;
+  --color-capricho: 240 180 41;
+  --color-capricho-soft: rgba(237, 161, 0, 0.16);
+  --color-serie-azul: 110 155 204;
+  --color-border: rgba(245, 244, 239, 0.09);
+  --color-border-strong: rgba(245, 244, 239, 0.16);
+  --color-divider: 64 63 60;
+  --color-gridline: 78 77 72;
+  --color-chip: 60 59 56;
+  --color-field: 43 43 41;
+  --color-faint: 102 100 94;
+  --sombra-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html {
+  background-color: rgb(var(--color-page));
 }
 
 a {
@@ -14,4 +80,28 @@ a {
 
 a:hover {
   text-decoration: underline;
+}
+
+/* El menú lateral (M-06) es `fixed`; el contenido se aparta su ancho. Va por CSS y no por
+   estado de React para que la primera pintura ya salga con el hueco correcto, plegado o
+   no, sin saltos. Solo en páginas con menú: login, registro y errores no lo tienen. */
+@media (min-width: 768px) {
+  body:has(#menu-lateral) {
+    padding-left: 15rem;
+  }
+  .menu-plegado body:has(#menu-lateral) {
+    padding-left: 4rem;
+  }
+}
+
+/* Tooltip de Recharts: trae fondo blanco y borde gris en línea. Se reescribe con la paleta
+   para que en oscuro no salga un recuadro blanco deslumbrante. */
+.recharts-default-tooltip {
+  background-color: rgb(var(--color-surface)) !important;
+  border-color: var(--color-border-strong) !important;
+  border-radius: 8px;
+  color: rgb(var(--color-ink));
+}
+.recharts-tooltip-cursor {
+  fill: rgb(var(--color-chip) / 0.6);
 }

@@ -259,7 +259,7 @@ export default async function PrevisionPage({
               key={h}
               href={`/prevision?meses=${h}${cuentasQS}`}
               className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
-                h === horizonte ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+                h === horizonte ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
               }`}
             >
               {h} meses

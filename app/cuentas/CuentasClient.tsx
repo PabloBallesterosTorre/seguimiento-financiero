@@ -119,7 +119,7 @@ export function CuentasClient({
         <button
           type="button"
           onClick={() => setAbierto("nueva")}
-          className="rounded-btn bg-ink px-[18px] py-[11px] text-sm font-semibold text-white hover:bg-ink/90"
+          className="rounded-btn bg-ink px-[18px] py-[11px] text-sm font-semibold text-on-ink hover:bg-ink/90"
         >
           + Nueva cuenta
         </button>

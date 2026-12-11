@@ -1,5 +1,6 @@
 "use client";
 
+import { COLOR } from "@/lib/coloresGraficos";
 import { LineChart, Line, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { formatMonedaTabla, formatPorcentaje } from "@/lib/formato";
 import type { PuntoMini } from "./InformesClient";
@@ -51,8 +52,10 @@ export function KpiDineroDisponible({
               }`}
             >
               {!sinCambio && (
+                // M-03: el triángulo se dibuja apuntando ARRIBA y se gira solo al bajar. Antes
+                // el trazo ya apuntaba abajo, así que salía al revés en los dos casos.
                 <svg width="9" height="9" viewBox="0 0 10 10" className={subiendo ? "" : "rotate-180"} aria-hidden="true">
-                  <path d="M1 3 L9 3 L5 8 Z" fill="currentColor" />
+                  <path d="M1 7 L9 7 L5 2 Z" fill="currentColor" />
                 </svg>
               )}
               {sinCambio
@@ -73,7 +76,7 @@ export function KpiDineroDisponible({
                 labelFormatter={(label) => label}
                 contentStyle={{ fontSize: 12, fontFamily: "var(--font-manrope)" }}
               />
-              <Line type="monotone" dataKey="valor" stroke="#c3c2b7" strokeWidth={2} dot={false} activeDot={{ r: 3, fill: "#2a78d6" }} />
+              <Line type="monotone" dataKey="valor" stroke={COLOR.rejilla} strokeWidth={2} dot={false} activeDot={{ r: 3, fill: COLOR.acento }} />
             </LineChart>
           </ResponsiveContainer>
         </div>

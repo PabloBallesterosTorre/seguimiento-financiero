@@ -4,7 +4,7 @@
 export const inputClass =
   "w-full rounded-btn border border-border-strong bg-field px-3 py-2.5 text-sm text-ink placeholder:text-faint";
 export const labelClass = "mb-1.5 block text-xs font-semibold text-ink-secondary";
-export const btnPrimaryClass = "rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-ink/90";
+export const btnPrimaryClass = "rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-on-ink hover:bg-ink/90";
 export const btnSecondaryClass =
   "rounded-btn border border-border-strong bg-surface px-[18px] py-2.5 text-sm font-semibold text-ink-secondary hover:bg-chip";
 export const cardClass = "rounded-card border border-border bg-surface p-7 shadow-card";

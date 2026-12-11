@@ -102,7 +102,7 @@ export default async function HomePage({
 
   const moneda = config?.moneda_base ?? "EUR";
 
-  // Mismos meses que en Informes: de nómina a nómina si está activado. Si el Resumen
+  // Mismos meses que en Informes: de nómina a nómina si está activado. Si la Home
   // usara meses naturales y los Informes no, el mismo mes daría dos cifras distintas
   // según la pantalla, que es justo lo que no puede pasar.
   const opcionesMes = config
@@ -278,6 +278,13 @@ export default async function HomePage({
   // del mes pasado (mismo punto y cierre). Los movimientos ya vienen filtrados por ámbito
   // y con los traspasos internos anulados.
   const inicioMesActual = inicioMesFinanciero(mesEnCurso.year, mesEnCurso.month, opcionesMes);
+  // M-04: la tarjeta de Liquidez y "Cómo va el mes" hablan del MISMO cierre y tienen que
+  // decir la misma fecha. Antes una enseñaba el fin del mes anterior (el 25) y la otra el
+  // inicio del mes en curso (el 26). Es solo el texto: los cálculos siguen usando
+  // `inicioMesActual`. Sin un mes cerrado todavía, el cierre es la víspera del inicio.
+  const fechaCierreMesAnterior =
+    fechaCierreAnterior ??
+    new Date(Date.parse(`${inicioMesActual}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   const finMesActual = finDeMes(mesEnCurso.year, mesEnCurso.month);
   const datosDelMes = comoVaElMes({
     movimientos: historicoCompleto,
@@ -344,12 +351,12 @@ export default async function HomePage({
       <Nav />
       <main className="mx-auto max-w-7xl space-y-5 px-5 py-8 sm:px-10">
         <div className="flex items-center justify-between">
-          <h1 className="font-sora text-xl font-bold text-ink sm:text-[26px]">Resumen</h1>
+          <h1 className="font-sora text-xl font-bold text-ink sm:text-[26px]">Home</h1>
           <div className="flex rounded-full bg-chip p-1">
             <Link
               href={hrefSinDeuda}
               className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
-                !conDeuda ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+                !conDeuda ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
               }`}
             >
               Sin deuda
@@ -357,7 +364,7 @@ export default async function HomePage({
             <Link
               href={`/home?conDeuda=1${restoQS}`}
               className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
-                conDeuda ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+                conDeuda ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
               }`}
             >
               Con deuda
@@ -391,16 +398,6 @@ export default async function HomePage({
                 : `Líquido más inversión. No descuenta ${formatMoneda(totalDeuda, moneda)} de deuda pendiente.`}
           </p>
         </div>
-
-        <ComoVaElMes
-          datos={datosDelMes}
-          moneda={moneda}
-          inicioMes={inicioMesActual}
-          finMes={finMesActual}
-          hoy={hoy}
-          etiquetaMesAnterior={ultimoMesCerrado?.label ?? null}
-          ambito={ambito}
-        />
 
         {/* Mismo ancho (`grid-cols-3`, sin el 1.3fr de antes) y mismo alto: sin
             `items-start` las tres se estiran a la altura de la más alta. */}
@@ -449,6 +446,16 @@ export default async function HomePage({
             {!conDeuda && <p className="mt-1 text-[11px] font-semibold text-ink-tertiary">No descontada arriba</p>}
           </div>
         </div>
+
+        <ComoVaElMes
+          datos={datosDelMes}
+          moneda={moneda}
+          fechaCierre={fechaCierreMesAnterior}
+          finMes={finMesActual}
+          hoy={hoy}
+          etiquetaMesAnterior={ultimoMesCerrado?.label ?? null}
+          ambito={ambito}
+        />
 
         <Regla503020
           moneda={moneda}

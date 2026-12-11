@@ -46,7 +46,7 @@ export function RepartirEnMeses({
           disabled={pendiente}
           onClick={() => guardar(n)}
           className={`rounded-full px-2 py-0.5 font-semibold ${
-            meses === n ? "bg-ink text-white" : "bg-chip text-ink-secondary hover:bg-border"
+            meses === n ? "bg-ink text-on-ink" : "bg-chip text-ink-secondary hover:bg-border"
           }`}
         >
           {n}

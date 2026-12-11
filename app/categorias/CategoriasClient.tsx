@@ -19,7 +19,7 @@ const NOMBRE_BLOQUE: Record<Bloque, string> = { ingreso: "Ingreso", necesario: "
 const COLOR_BLOQUE: Record<Bloque, string> = {
   ingreso: "bg-chip text-ink-secondary",
   necesario: "bg-accent-soft text-accent",
-  capricho: "bg-[#fdf1d6] text-[#a36f00]",
+  capricho: "bg-capricho-soft text-capricho",
 };
 
 type MovimientoAsociado = {

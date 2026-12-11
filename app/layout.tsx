@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Sora, Manrope } from "next/font/google";
 import "./globals.css";
+import { SCRIPT_PREFERENCIAS } from "@/lib/tema";
 
 const sora = Sora({
   subsets: ["latin"],
@@ -28,7 +29,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${sora.variable} ${manrope.variable}`}>
+    // `suppressHydrationWarning`: el script de abajo añade `dark` y `menu-plegado` a <html>
+    // antes de hidratar, así que su className no coincide con el del servidor a propósito.
+    <html lang="es" className={`${sora.variable} ${manrope.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_PREFERENCIAS }} />
+      </head>
       <body className="min-h-screen bg-page font-manrope text-ink antialiased">
         {children}
       </body>

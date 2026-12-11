@@ -80,7 +80,7 @@ export default async function DiagnosticoPrevisionPage({
               key={h}
               href={`/prevision/diagnostico?meses=${h}`}
               className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
-                h === horizonte ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+                h === horizonte ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
               }`}
             >
               {h} meses

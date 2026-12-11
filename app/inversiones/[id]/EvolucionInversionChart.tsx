@@ -1,5 +1,6 @@
 "use client";
 
+import { COLOR } from "@/lib/coloresGraficos";
 import { LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, Dot } from "recharts";
 import { formatMoneda } from "@/lib/formato";
 
@@ -8,7 +9,7 @@ type Punto = { fecha: string; valor: number; esReal: boolean };
 function PuntoReal(props: { cx?: number; cy?: number; payload?: Punto }) {
   const { cx, cy, payload } = props;
   if (!payload?.esReal || cx === undefined || cy === undefined) return null;
-  return <Dot cx={cx} cy={cy} r={3.5} fill="#2a78d6" stroke="#ffffff" strokeWidth={1.5} />;
+  return <Dot cx={cx} cy={cy} r={3.5} fill={COLOR.acento} stroke={COLOR.superficie} strokeWidth={1.5} />;
 }
 
 export function EvolucionInversionChart({ puntos, moneda }: { puntos: Punto[]; moneda: string }) {
@@ -23,9 +24,9 @@ export function EvolucionInversionChart({ puntos, moneda }: { puntos: Punto[]; m
       <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={puntos}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#c3c2b7" />
-            <XAxis dataKey="fecha" tick={{ fontSize: 11, fill: "#898781" }} interval="preserveStartEnd" />
-            <YAxis tick={{ fontSize: 11, fill: "#898781" }} tickFormatter={(v) => formatEUR(v)} width={80} />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={COLOR.rejilla} />
+            <XAxis dataKey="fecha" tick={{ fontSize: 11, fill: COLOR.eje }} interval="preserveStartEnd" />
+            <YAxis tick={{ fontSize: 11, fill: COLOR.eje }} tickFormatter={(v) => formatEUR(v)} width={80} />
             <Tooltip
               formatter={(value, _name, item) => [
                 formatEUR(Number(value)) + (item?.payload?.esReal ? "" : " (estimado)"),
@@ -34,7 +35,7 @@ export function EvolucionInversionChart({ puntos, moneda }: { puntos: Punto[]; m
               labelFormatter={(label) => label}
               contentStyle={{ fontSize: 12, fontFamily: "var(--font-manrope)" }}
             />
-            <Line type="monotone" dataKey="valor" stroke="#eda100" strokeWidth={2} strokeDasharray="5 4" dot={<PuntoReal />} />
+            <Line type="monotone" dataKey="valor" stroke={COLOR.prevision} strokeWidth={2} strokeDasharray="5 4" dot={<PuntoReal />} />
           </LineChart>
         </ResponsiveContainer>
       </div>

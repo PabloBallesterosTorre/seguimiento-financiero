@@ -291,7 +291,7 @@ export default async function InformesPage({
   ];
 
   // ---- 8.2 Regla 50/30/20 del mes en curso: lo real hasta hoy y la previsión al cierre,
-  // con la misma regla para lo pendiente que la proyección (ver Resumen). ----
+  // con la misma regla para lo pendiente que la proyección (ver Home). ----
   const bloqueDe = resolverBloques(categorias);
   // Con los prorrateos repartidos (tanda 16): el seguro anual cuenta su doceava parte en
   // el mes, no entero el mes en que se pagó.
@@ -433,7 +433,7 @@ export default async function InformesPage({
               key={r}
               href={`/informes?rango=${r}${ambitoQS}${cuentasQS}`}
               className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-                rango === r ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+                rango === r ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
               }`}
             >
               {r === "todos" ? "Todo el histórico" : `Últimos ${r} meses`}

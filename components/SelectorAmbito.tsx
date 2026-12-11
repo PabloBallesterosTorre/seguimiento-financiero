@@ -16,7 +16,7 @@ const OPCIONES: { valor: Ambito; etiqueta: string; ayuda: string }[] = [
 // pides ver el conjunto, quieres ver el conjunto entero, no el conjunto menos las cuentas
 // que habías escondido del resumen global.
 //
-// Vive en components/ y no en app/informes/ porque lo usan Informes y el Resumen. Que las
+// Vive en components/ y no en app/informes/ porque lo usan Informes y la Home. Que las
 // dos pantallas compartan el mismo control es parte del punto: el ámbito significa lo
 // mismo en las dos.
 export function SelectorAmbito({
@@ -37,7 +37,7 @@ export function SelectorAmbito({
             href={`${ruta}?ambito=${o.valor}${queryBase}`}
             aria-current={actual === o.valor ? "page" : undefined}
             className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-              actual === o.valor ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+              actual === o.valor ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
             }`}
           >
             {o.etiqueta}

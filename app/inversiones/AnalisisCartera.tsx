@@ -1,3 +1,4 @@
+import { COLOR } from "@/lib/coloresGraficos";
 import Link from "next/link";
 import { formatMoneda, formatPorcentaje } from "@/lib/formato";
 import { cardClass } from "@/components/formStyles";
@@ -93,7 +94,7 @@ export function AnalisisCartera({
             </div>
           </div>
           {rentas12m > 0 ? (
-            <BarrasMensuales datos={rentas} moneda={moneda} color="#1baf7a" nombre="Dividendos" />
+            <BarrasMensuales datos={rentas} moneda={moneda} color={COLOR.real} nombre="Dividendos" />
           ) : (
             <p className="text-sm text-ink-tertiary">
               No hay dividendos en el último año. Se registran como operación de tipo Dividendo en cada posición.
@@ -115,7 +116,7 @@ export function AnalisisCartera({
               <p className="text-[11px] text-ink-tertiary">neto en 12 meses</p>
             </div>
           </div>
-          <BarrasMensuales datos={flujo} moneda={moneda} color="#4f7cac" nombre="Neto aportado" />
+          <BarrasMensuales datos={flujo} moneda={moneda} color={COLOR.serieAzul} nombre="Neto aportado" />
         </div>
       </div>
     </div>

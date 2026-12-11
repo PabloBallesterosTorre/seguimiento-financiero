@@ -77,7 +77,7 @@ export function ConfiguracionTabs({
           type="button"
           onClick={() => setTab("general")}
           className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-            tab === "general" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+            tab === "general" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
           }`}
         >
           General
@@ -86,7 +86,7 @@ export function ConfiguracionTabs({
           type="button"
           onClick={() => setTab("ahorro")}
           className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-            tab === "ahorro" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+            tab === "ahorro" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
           }`}
         >
           Objetivo de ahorro
@@ -95,7 +95,7 @@ export function ConfiguracionTabs({
           type="button"
           onClick={() => setTab("meses")}
           className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-            tab === "meses" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+            tab === "meses" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
           }`}
         >
           Meses
@@ -104,7 +104,7 @@ export function ConfiguracionTabs({
           type="button"
           onClick={() => setTab("claude")}
           className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-            tab === "claude" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+            tab === "claude" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
           }`}
         >
           Claude
@@ -114,7 +114,7 @@ export function ConfiguracionTabs({
             type="button"
             onClick={() => setTab("invitaciones")}
             className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-              tab === "invitaciones" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+              tab === "invitaciones" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
             }`}
           >
             Invitaciones

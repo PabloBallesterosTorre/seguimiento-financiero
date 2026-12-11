@@ -90,7 +90,7 @@ export default async function PlanificadorPage({
   const moneda = config?.moneda_base ?? "EUR";
   const formatEUR = (v: number) => formatMoneda(v, moneda);
 
-  // Mismos meses que en Informes y el Resumen (de nómina a nómina si está activado).
+  // Mismos meses que en Informes y la Home (de nómina a nómina si está activado).
   const opcionesMes = config
     ? await obtenerOpcionesMesFinanciero(supabase, config)
     : { activo: false, diaCorte: 25, anclas: [] };
@@ -371,13 +371,13 @@ export default async function PlanificadorPage({
             <div className="flex rounded-full bg-chip p-1">
               <Link
                 href={`/planificador?vista=mensual${cuentasQS}`}
-                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${vista === "mensual" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"}`}
+                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${vista === "mensual" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"}`}
               >
                 Mensual
               </Link>
               <Link
                 href={`/planificador?vista=anual${cuentasQS}`}
-                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${vista === "anual" ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"}`}
+                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${vista === "anual" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"}`}
               >
                 Anual
               </Link>
@@ -387,7 +387,7 @@ export default async function PlanificadorPage({
                 <Link
                   key={h}
                   href={`/planificador?vista=${vista}&horizonte=${h}${cuentasQS}`}
-                  className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${horizonteElegido === h ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${horizonteElegido === h ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"}`}
                 >
                   {h} {vista === "mensual" ? "meses" : "años"}
                 </Link>
