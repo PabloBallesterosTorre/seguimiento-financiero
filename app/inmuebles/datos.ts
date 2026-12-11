@@ -30,7 +30,7 @@ export async function movimientosPorInmueble(
     .map((i) => (i.deuda_id ? categoriaDeuda.get(i.deuda_id) : null))
     .filter((c): c is string => !!c);
 
-  const SELECT = "id, fecha, descripcion, importe, categoria_id, inmueble_id, categorias!categoria_id(nombre), cuentas(nombre, banco_nombre)";
+  const SELECT = "id, fecha, descripcion, importe, categoria_id, inmueble_id, categorias!categoria_id(nombre), cuentas!cuenta_id(nombre, banco_nombre)";
   let vinculados = supabase.from("movimientos").select(SELECT).in("inmueble_id", inmuebles.map((i) => i.id));
   let cuotas = supabase.from("movimientos").select(SELECT).in("categoria_id", categoriasHipoteca.length ? categoriasHipoteca : ["00000000-0000-0000-0000-000000000000"]);
   if (opciones.desde) {

@@ -115,7 +115,7 @@ export async function obtenerMovimientosDeCategoria(categoriaIds: string[]): Pro
 
   const { data } = await supabase
     .from("movimientos")
-    .select("id, fecha, descripcion, importe, tipo, cuentas(nombre, banco_nombre)")
+    .select("id, fecha, descripcion, importe, tipo, cuentas!cuenta_id(nombre, banco_nombre)")
     .in("categoria_id", categoriaIds)
     .order("fecha", { ascending: false })
     .limit(200);

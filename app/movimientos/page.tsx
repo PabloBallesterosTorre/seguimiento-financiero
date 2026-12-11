@@ -68,7 +68,7 @@ type Movimiento = {
   traspaso_sugerido_cuenta_id?: string | null;
 };
 
-const SELECT_MOVIMIENTO = "*, cuentas(nombre, banco_nombre), categorias!categoria_id(nombre), movimiento_etiquetas(etiqueta_id)";
+const SELECT_MOVIMIENTO = "*, cuentas!cuenta_id(nombre, banco_nombre), categorias!categoria_id(nombre), movimiento_etiquetas(etiqueta_id)";
 
 export default async function MovimientosPage({
   searchParams,
