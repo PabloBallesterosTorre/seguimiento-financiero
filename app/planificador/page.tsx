@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import { construirPeriodosConciliados, contarConciliacionesPorMes, generarMeses, generarMesesHaciaAtras, type MovimientoPrevisto } from "@/lib/prevision";
 import { calcularInteresesPrevistos } from "@/lib/intereses";
 import { mapaMediaPorCategoria, type MovimientoHistorico } from "@/lib/deteccionPatrones";
@@ -74,14 +75,8 @@ export default async function PlanificadorPage({
     supabase.from("amortizaciones_extra").select("deuda_id, fecha, importe, tipo_reduccion").eq("aplicado", true),
     supabase.from("movimientos_previstos").select("*"),
     supabase.from("categorias").select("id, es_categoria_inversion, categoria_padre_id"),
-    supabase
-      .from("movimientos")
-      .select("descripcion, categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id")
-      .gte("fecha", desde.toISOString().slice(0, 10)),
-    supabase
-      .from("movimientos")
-      .select("categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id")
-      .in("tipo", ["ingreso", "gasto", "traspaso"]),
+    leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", desde.toISOString().slice(0, 10))),
+    leerTodas(() => supabase.from("movimientos").select("categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id").in("tipo", ["ingreso", "gasto", "traspaso"])),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
     supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, fecha_compra").is("fecha_venta", null),

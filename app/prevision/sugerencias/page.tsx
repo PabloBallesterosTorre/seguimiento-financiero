@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import { detectarMediaPorCategoria, detectarPatronesPorDescripcion } from "@/lib/deteccionPatrones";
 import { crearMovimientoPrevisto, descartarSugerenciaPrevision } from "../actions";
 import { ConfirmForm } from "@/components/ConfirmForm";
@@ -32,11 +33,7 @@ export default async function SugerenciasPage() {
 
   const [{ data: movimientos }, { data: categorias }, { data: previstos }, { data: descartados }, config] =
     await Promise.all([
-      supabase
-        .from("movimientos")
-        .select("descripcion, categoria_id, tipo, importe, fecha")
-        .in("tipo", ["ingreso", "gasto"])
-        .gte("fecha", desde.toISOString().slice(0, 10)),
+      leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha").in("tipo", ["ingreso", "gasto"]).gte("fecha", desde.toISOString().slice(0, 10))),
       supabase.from("categorias").select("id, nombre, categoria_padre_id"),
       supabase.from("movimientos_previstos").select("descripcion, categoria_id, tipo, tipo_recurrencia, estado"),
       supabase.from("patrones_descartados").select("nivel, clave"),

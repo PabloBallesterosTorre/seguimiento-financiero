@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import {
   actualizarMovimientoPrevisto,
   cambiarEstadoPrevisto,
@@ -30,11 +31,7 @@ export default async function PrevistosPage() {
       supabase.from("movimientos_previstos").select("*").order("created_at", { ascending: false }),
       supabase.from("categorias").select("id, nombre, categoria_padre_id").order("nombre"),
       supabase.from("cuentas").select("id, nombre, banco_nombre").eq("activa", true).order("nombre"),
-      supabase
-        .from("movimientos")
-        .select("descripcion, categoria_id, tipo, importe, fecha")
-        .in("tipo", ["ingreso", "gasto"])
-        .gte("fecha", desde.toISOString().slice(0, 10)),
+      leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha").in("tipo", ["ingreso", "gasto"]).gte("fecha", desde.toISOString().slice(0, 10))),
       user ? obtenerConfiguracion(supabase, user.id) : null,
       user ? obtenerOrdenTabla(supabase, user.id, "movimientos_previstos") : null,
     ]);

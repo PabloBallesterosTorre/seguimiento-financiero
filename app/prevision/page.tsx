@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import {
   construirPeriodosConciliados,
   generarMeses,
@@ -65,15 +66,8 @@ export default async function PrevisionPage({
       .from("cuentas")
       .select("id, nombre, banco_nombre, saldo_actual, es_remunerada, tipo_interes")
       .eq("activa", true),
-    supabase
-      .from("movimientos")
-      .select("id, descripcion, importe, tipo, categoria_id, fecha, cuenta_id, traspaso_grupo_id")
-      .gte("fecha", inicioMes)
-      .lt("fecha", inicioMesSiguiente),
-    supabase
-      .from("movimientos")
-      .select("descripcion, categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id")
-      .gte("fecha", desde.toISOString().slice(0, 10)),
+    leerTodas(() => supabase.from("movimientos").select("id, descripcion, importe, tipo, categoria_id, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", inicioMes).lt("fecha", inicioMesSiguiente)),
+    leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", desde.toISOString().slice(0, 10))),
     supabase.from("previsto_conciliaciones").select("previsto_id, periodo, movimiento_real_id"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
   ]);
