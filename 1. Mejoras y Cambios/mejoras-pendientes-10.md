@@ -17,6 +17,7 @@ rama `claude/mejoras-ui-2`, un único PR contra `main`, y se despliega.
 | N-04 | Cuentas | Revisar el planteamiento de la pantalla de Cuentas | — | En espera de la explicación de Pablo |
 | N-05 | Inversión | Revisar el planteamiento de la pantalla de Inversión | — | En espera de la explicación de Pablo |
 | N-06 | Deuda | Revisar el planteamiento de la pantalla de Deuda | — | En espera de la explicación de Pablo |
+| N-07 | Informes | Una vista clara de cómo va el mes: cuánto ha ingresado y cuánto ha gastado | — | En espera de la explicación de Pablo |
 
 <!-- Detalle de cada cambio debajo, con una sección "## N-0X — título" por mejora. -->
 
@@ -79,3 +80,19 @@ pantalla, y decidirlo con Pablo antes de apuntar los cambios como definitivos.
 Recordatorio de decisiones ya tomadas (ver `CLAUDE.md`) que solo se reabren si Pablo lo
 pide: el banco es texto libre en `cuentas.banco_nombre`, no hay ajuste ni reconciliación
 de saldo, y la deuda es un modelo único y genérico (tabla `deudas`).
+
+## N-07 — Informes: foto de cómo va el mes
+
+**Estado: en espera.** Pablo quiere que Informes le dé una imagen clara de su mes: cuánto
+ha ingresado y cuánto ha gastado. Qué cuenta exactamente como ingreso y como gasto
+depende de la explicación de tipos de gastos e ingresos que va a preparar (la misma que
+N-03), así que se define con ella.
+
+Puntos a aclarar entonces:
+
+- Si los traspasos a la cuenta común, las aportaciones a inversión y las cuotas de deuda
+  cuentan como gasto o van aparte.
+- Si el mes es natural o de nómina a nómina (hoy lo decide la configuración).
+- Cómo encaja con lo que ya hay: "Cómo va el mes" y la Regla 50/30/20 en Home, y los
+  desgloses actuales de Informes. Evitar dos cifras distintas para lo mismo en pantallas
+  diferentes.
