@@ -67,7 +67,7 @@ export function InmuebleCelda({
           disabled={pendiente}
           onClick={() => guardar(i.id)}
           className={`rounded-full px-2 py-0.5 font-semibold ${
-            actual === i.id ? "bg-ink text-white" : "bg-chip text-ink-secondary hover:bg-border"
+            actual === i.id ? "bg-ink text-on-ink" : "bg-chip text-ink-secondary hover:bg-border"
           }`}
         >
           {i.nombre}

@@ -1,5 +1,6 @@
 "use client";
 
+import { COLOR } from "@/lib/coloresGraficos";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMoneda } from "@/lib/formato";
 
@@ -27,14 +28,14 @@ export function BarrasMensuales({
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={datos} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#c3c2b7" />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={COLOR.rejilla} />
           <XAxis
             dataKey="mes"
             tickFormatter={etiquetaMes}
-            tick={{ fontSize: 11, fill: "#898781" }}
+            tick={{ fontSize: 11, fill: COLOR.eje }}
             interval="preserveStartEnd"
           />
-          <YAxis tick={{ fontSize: 11, fill: "#898781" }} tickFormatter={(v) => formatEUR(v)} width={72} />
+          <YAxis tick={{ fontSize: 11, fill: COLOR.eje }} tickFormatter={(v) => formatEUR(v)} width={72} />
           <Tooltip
             formatter={(value) => [formatEUR(Number(value)), nombre]}
             labelFormatter={(mes) => etiquetaMes(String(mes))}

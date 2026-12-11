@@ -648,7 +648,7 @@ export function ImportarCSV({
             type="file"
             accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={onArchivoSeleccionado}
-            className="mt-1 block w-full max-w-md cursor-pointer rounded-btn border border-dashed border-border-strong bg-field px-3 py-3 text-sm text-ink-secondary file:mr-3 file:cursor-pointer file:rounded-btn file:border-0 file:bg-ink file:px-3.5 file:py-1.5 file:text-sm file:font-semibold file:text-white hover:file:bg-ink/90"
+            className="mt-1 block w-full max-w-md cursor-pointer rounded-btn border border-dashed border-border-strong bg-field px-3 py-3 text-sm text-ink-secondary file:mr-3 file:cursor-pointer file:rounded-btn file:border-0 file:bg-ink file:px-3.5 file:py-1.5 file:text-sm file:font-semibold file:text-on-ink hover:file:bg-ink/90"
           />
           <p className="mt-1.5 text-xs text-ink-tertiary">
             Formatos admitidos: CSV y Excel (.xlsx). El archivo se procesa en tu navegador.
@@ -1069,7 +1069,7 @@ export function ImportarCSV({
               (modoImporte === "unico" ? !colImporte : !colCargo && !colAbono) ||
               (colFiltro !== "" && valorFiltro === "")
             }
-            className="rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-40"
+            className="rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-on-ink hover:bg-ink/90 disabled:opacity-40"
           >
             Previsualizar
           </button>
@@ -1341,7 +1341,7 @@ export function ImportarCSV({
               type="button"
               onClick={confirmarImportacion}
               disabled={importando || filasAImportar.length === 0}
-              className="rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-40"
+              className="rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-on-ink hover:bg-ink/90 disabled:opacity-40"
             >
               {importando ? "Importando…" : `Confirmar importación (${filasAImportar.length})`}
             </button>

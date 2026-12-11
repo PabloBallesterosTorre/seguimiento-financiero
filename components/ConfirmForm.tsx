@@ -50,7 +50,7 @@ export function ConfirmForm({
 
       {abierto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
           onClick={() => setAbierto(false)}
         >
           <div

@@ -149,7 +149,7 @@ export function CuentaForm({
       )}
 
       <div className="flex gap-2.5 sm:col-span-4">
-        <button type="submit" className="rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-white hover:bg-ink/90">
+        <button type="submit" className="rounded-btn bg-ink px-[18px] py-2.5 text-sm font-semibold text-on-ink hover:bg-ink/90">
           {cuenta ? "Guardar cambios" : "Añadir cuenta"}
         </button>
         <button

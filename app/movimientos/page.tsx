@@ -22,7 +22,7 @@ import { VistaCalendario } from "./VistaCalendario";
 function SelectorVista({ vista }: { vista: "lista" | "calendario" }) {
   const clase = (activa: boolean) =>
     `rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
-      activa ? "bg-ink text-white" : "text-ink-secondary hover:text-ink"
+      activa ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
     }`;
   return (
     <div className="flex w-fit rounded-full bg-chip p-1" role="group" aria-label="Vista de movimientos">
@@ -354,7 +354,7 @@ export default async function MovimientosPage({
                 key={e.id}
                 href={etiquetaFiltro?.id === e.id ? "/movimientos" : `/movimientos?etiqueta=${e.id}`}
                 className={`rounded-full px-2.5 py-1 font-semibold ${
-                  etiquetaFiltro?.id === e.id ? "bg-ink text-white" : "bg-chip text-ink-secondary hover:bg-border"
+                  etiquetaFiltro?.id === e.id ? "bg-ink text-on-ink" : "bg-chip text-ink-secondary hover:bg-border"
                 }`}
               >
                 #{e.nombre}

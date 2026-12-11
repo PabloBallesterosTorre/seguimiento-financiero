@@ -1,6 +1,16 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+// Los colores son variables CSS (definidas en app/globals.css) en vez de hex fijos: así un
+// mismo `bg-surface` vale blanco en el tema claro y gris carbón en el oscuro sin tocar ni
+// una clase en las pantallas (M-01). Los que se usan con opacidad (`bg-ink/90`,
+// `bg-success/12`…) guardan los canales RGB sueltos para que `<alpha-value>` funcione; los
+// que ya llevan transparencia de serie (bordes, acento suave) guardan el color entero.
+const rgb = (nombre: string) => `rgb(var(--color-${nombre}) / <alpha-value>)`;
+const completo = (nombre: string) => `var(--color-${nombre})`;
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -8,27 +18,33 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        page: "#f9f9f7",
-        surface: "#ffffff",
-        ink: "#0b0b0b",
-        "ink-secondary": "#52514e",
-        "ink-tertiary": "#898781",
-        accent: "#2a78d6",
-        "accent-hover": "#2569bf",
-        "accent-soft": "rgba(42,120,214,0.12)",
-        success: "#0ca30c",
-        danger: "#d03b3b",
-        forecast: "#eda100",
-        actual: "#1baf7a",
-        border: "rgba(11,11,11,0.08)",
-        "border-strong": "rgba(11,11,11,0.14)",
-        divider: "#e1e0d9",
-        gridline: "#c3c2b7",
-        chip: "#eeede8",
-        field: "#fcfcfb",
-        faint: "#b8b6ae",
+        background: rgb("page"),
+        foreground: rgb("ink"),
+        page: rgb("page"),
+        sidebar: rgb("sidebar"),
+        surface: rgb("surface"),
+        ink: rgb("ink"),
+        // Texto sobre un fondo `bg-ink` (botones primarios, pestañas activas). En claro es
+        // blanco; en oscuro el botón pasa a ser blanco roto y el texto tiene que oscurecerse.
+        "on-ink": rgb("on-ink"),
+        "ink-secondary": rgb("ink-secondary"),
+        "ink-tertiary": rgb("ink-tertiary"),
+        accent: rgb("accent"),
+        "accent-hover": rgb("accent-hover"),
+        "accent-soft": completo("accent-soft"),
+        success: rgb("success"),
+        danger: rgb("danger"),
+        forecast: rgb("forecast"),
+        actual: rgb("actual"),
+        capricho: rgb("capricho"),
+        "capricho-soft": completo("capricho-soft"),
+        border: completo("border"),
+        "border-strong": completo("border-strong"),
+        divider: rgb("divider"),
+        gridline: rgb("gridline"),
+        chip: rgb("chip"),
+        field: rgb("field"),
+        faint: rgb("faint"),
       },
       fontFamily: {
         sora: ["var(--font-sora)", "sans-serif"],
@@ -39,11 +55,19 @@ const config: Config = {
         btn: "8px",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(11,11,11,0.04)",
+        card: "var(--sombra-card)",
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `plegado:` aplica cuando el menú lateral está plegado (clase `menu-plegado` en
+    // <html>, que pone el script de layout.tsx antes de pintar). Solo afecta a lo que está
+    // dentro de un `[data-plegable]`: el panel deslizante del móvil comparte componentes
+    // con el menú de escritorio pero nunca se pliega.
+    plugin(({ addVariant }) => {
+      addVariant("plegado", [".menu-plegado [data-plegable]&", ".menu-plegado [data-plegable] &"]);
+    }),
+  ],
 };
 
 export default config;

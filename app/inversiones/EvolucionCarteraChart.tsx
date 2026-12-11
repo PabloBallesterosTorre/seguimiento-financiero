@@ -2,6 +2,7 @@
 
 // ComposedChart y no AreaChart: mezclar un Area con una Line es justo para lo que
 // existe, y es la forma que Recharts documenta para combinar dos tipos de serie.
+import { COLOR } from "@/lib/coloresGraficos";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMoneda } from "@/lib/formato";
 import type { PuntoCartera } from "@/lib/inversiones";
@@ -26,13 +27,13 @@ export function EvolucionCarteraChart({ puntos, moneda }: { puntos: PuntoCartera
         <ComposedChart data={puntos} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="gradienteValorCartera" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1baf7a" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="#1baf7a" stopOpacity={0.02} />
+              <stop offset="0%" stopColor={COLOR.real} stopOpacity={0.28} />
+              <stop offset="100%" stopColor={COLOR.real} stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#c3c2b7" />
-          <XAxis dataKey="mes" tick={{ fontSize: 11, fill: "#898781" }} interval="preserveStartEnd" />
-          <YAxis tick={{ fontSize: 11, fill: "#898781" }} tickFormatter={(v) => formatEUR(v)} width={80} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={COLOR.rejilla} />
+          <XAxis dataKey="mes" tick={{ fontSize: 11, fill: COLOR.eje }} interval="preserveStartEnd" />
+          <YAxis tick={{ fontSize: 11, fill: COLOR.eje }} tickFormatter={(v) => formatEUR(v)} width={80} />
           <Tooltip
             formatter={(value, name) => [formatEUR(Number(value)), name === "valor" ? "Valor de mercado" : "Aportado"]}
             contentStyle={{ fontSize: 12, fontFamily: "var(--font-manrope)" }}
@@ -41,8 +42,8 @@ export function EvolucionCarteraChart({ puntos, moneda }: { puntos: PuntoCartera
             formatter={(value) => (value === "valor" ? "Valor de mercado" : "Aportado acumulado")}
             wrapperStyle={{ fontSize: 12 }}
           />
-          <Area type="monotone" dataKey="valor" stroke="#1baf7a" strokeWidth={2} fill="url(#gradienteValorCartera)" />
-          <Line type="monotone" dataKey="aportado" stroke="#898781" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+          <Area type="monotone" dataKey="valor" stroke={COLOR.real} strokeWidth={2} fill="url(#gradienteValorCartera)" />
+          <Line type="monotone" dataKey="aportado" stroke={COLOR.eje} strokeWidth={2} strokeDasharray="5 4" dot={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

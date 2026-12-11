@@ -1,5 +1,6 @@
 "use client";
 
+import { COLOR } from "@/lib/coloresGraficos";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMonedaTabla as formatMoneda } from "@/lib/formato";
 import type { MesInmueble } from "@/lib/inmuebles";
@@ -16,10 +17,10 @@ export function FlujoMensualChart({ meses, moneda }: { meses: MesInmueble[]; mon
     <div className="h-60 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={meses} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#c3c2b7" />
-          <XAxis dataKey="mes" tickFormatter={etiquetaMes} tick={{ fontSize: 11, fill: "#898781" }} interval="preserveStartEnd" />
-          <YAxis tick={{ fontSize: 11, fill: "#898781" }} tickFormatter={(v) => formatEUR(v)} width={72} />
-          <ReferenceLine y={0} stroke="#898781" />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={COLOR.rejilla} />
+          <XAxis dataKey="mes" tickFormatter={etiquetaMes} tick={{ fontSize: 11, fill: COLOR.eje }} interval="preserveStartEnd" />
+          <YAxis tick={{ fontSize: 11, fill: COLOR.eje }} tickFormatter={(v) => formatEUR(v)} width={72} />
+          <ReferenceLine y={0} stroke={COLOR.eje} />
           <Tooltip
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
@@ -40,7 +41,7 @@ export function FlujoMensualChart({ meses, moneda }: { meses: MesInmueble[]; mon
           />
           <Bar dataKey="neto" radius={[3, 3, 3, 3]} maxBarSize={28}>
             {meses.map((m) => (
-              <Cell key={m.mes} fill={m.neto < 0 ? "#d03b3b" : "#0ca30c"} />
+              <Cell key={m.mes} fill={m.neto < 0 ? COLOR.peligro : COLOR.exito} />
             ))}
           </Bar>
         </BarChart>

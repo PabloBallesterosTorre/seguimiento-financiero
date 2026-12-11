@@ -17,7 +17,7 @@ function fechaCorta(iso: string) {
 export function ComoVaElMes({
   datos,
   moneda,
-  inicioMes,
+  fechaCierre,
   finMes,
   hoy,
   etiquetaMesAnterior,
@@ -25,7 +25,9 @@ export function ComoVaElMes({
 }: {
   datos: Datos;
   moneda: string;
-  inicioMes: string;
+  // Último día del mes anterior: el mismo cierre contra el que compara la tarjeta de
+  // Liquidez, para que las dos digan la misma fecha (M-04).
+  fechaCierre: string;
   finMes: string;
   hoy: string;
   etiquetaMesAnterior: string | null;
@@ -57,7 +59,7 @@ export function ComoVaElMes({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-sora text-[15px] font-bold text-ink">Cómo va el mes</h2>
         <span className="text-[13px] text-ink-tertiary">
-          desde el cierre del {fechaCorta(inicioMes)}
+          desde el cierre del {fechaCorta(fechaCierre)}
         </span>
       </div>
 

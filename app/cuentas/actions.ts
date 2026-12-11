@@ -101,7 +101,7 @@ export async function eliminarCuenta(formData: FormData) {
 
 // Incluir o excluir una cuenta de los informes desde la propia pantalla de Cuentas.
 // El estado vivía solo en Configuración, escondido, siendo algo que cambia lo que se ve
-// en el Resumen, en Informes, en Previsión y en el Planificador (auditoría, tanda 11).
+// en la Home, en Informes, en Previsión y en el Planificador (auditoría, tanda 11).
 export async function alternarExclusionInformes(formData: FormData) {
   const supabase = await createClient();
 

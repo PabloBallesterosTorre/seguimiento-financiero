@@ -113,7 +113,7 @@ export async function VistaCalendario({ mes, moneda }: { mes: string; moneda: st
                   <span
                     className={`text-xs font-semibold ${
                       dia.esHoy
-                        ? "rounded-full bg-ink px-1.5 py-0.5 text-white"
+                        ? "rounded-full bg-ink px-1.5 py-0.5 text-on-ink"
                         : dia.delMes
                           ? "text-ink-secondary"
                           : "text-faint"
