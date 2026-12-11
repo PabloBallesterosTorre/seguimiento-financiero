@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import { ImportarCSV } from "./ImportarCSV";
 import { ordenarCategoriasJerarquia } from "@/lib/categorias";
 import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
@@ -25,7 +26,7 @@ export default async function ImportarPage() {
       supabase.from("cuentas").select("id, nombre, banco_nombre, iban, ambito").eq("activa", true).order("nombre"),
       supabase.from("categorias").select("id, nombre, categoria_padre_id").order("nombre"),
       supabase.from("reglas_categorizacion").select("patron_descripcion, categoria_id, veces_usada"),
-      supabase.from("movimientos").select("cuenta_id, fecha, importe, descripcion"),
+      leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, fecha, importe, descripcion")),
       supabase.from("movimientos_previstos").select("*").eq("estado", "activo").in("tipo", ["ingreso", "gasto"]),
       supabase.from("inversiones").select("id, nombre, isin"),
       user ? obtenerConfiguracion(supabase, user.id) : null,

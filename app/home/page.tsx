@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { prorratear } from "@/lib/prorrateo";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
 import { mesDe, finMesFinanciero, inicioMesFinanciero, descripcionMes } from "@/lib/mesFinanciero";
 import { formatMoneda, formatMonedaTabla } from "@/lib/formato";
@@ -90,9 +91,7 @@ export default async function HomePage({
     supabase.from("amortizaciones_extra").select("deuda_id, fecha, importe, tipo_reduccion").eq("aplicado", true),
     supabase.from("movimientos_previstos").select("*"),
     supabase.from("categorias").select("id, nombre, categoria_padre_id, es_categoria_inversion, bloque"),
-    supabase
-      .from("movimientos")
-      .select("id, cuenta_id, categoria_id, tipo, importe, fecha, descripcion, traspaso_grupo_id, prorrateo_meses"),
+    leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, categoria_id, tipo, importe, fecha, descripcion, traspaso_grupo_id, prorrateo_meses")),
     supabase.from("inversion_valoraciones").select("inversion_id, fecha, valor"),
     supabase.from("inversion_operaciones").select("movimiento_id").not("movimiento_id", "is", null),
     user ? obtenerConfiguracion(supabase, user.id) : null,

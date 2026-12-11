@@ -1,5 +1,6 @@
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import {
   crearCategoria,
   actualizarCategoria,
@@ -27,7 +28,7 @@ export default async function CategoriasPage() {
   const [{ data: categorias }, config, { data: movimientos }, { data: etiquetasRaw }] = await Promise.all([
     supabase.from("categorias").select("id, nombre, categoria_padre_id, es_categoria_inversion, bloque").order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
-    supabase.from("movimientos").select("categoria_id, subcategoria_id"),
+    leerTodas(() => supabase.from("movimientos").select("id, categoria_id, subcategoria_id")),
     // El recuento sale agregado de la base de datos y no contando filas aquí: la tabla de
     // unión puede pasar de las 1000 filas que devuelve una consulta normal.
     supabase.from("etiquetas").select("id, nombre, patron, movimiento_etiquetas(count)").order("nombre"),

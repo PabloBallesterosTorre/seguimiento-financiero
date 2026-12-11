@@ -1,5 +1,6 @@
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import { obtenerConfiguracion } from "@/lib/configuracion";
 import { obtenerOrdenTabla } from "@/lib/ordenTabla";
 import {
@@ -22,7 +23,7 @@ export default async function CuentasPage() {
     supabase.from("cuentas").select("*").order("created_at", { ascending: true }),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     user ? obtenerOrdenTabla(supabase, user.id, "cuentas") : null,
-    supabase.from("movimientos").select("cuenta_id, importe"),
+    leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, importe")),
   ]);
 
   // El saldo guardado debería ser siempre saldo_inicial + suma de movimientos. Se

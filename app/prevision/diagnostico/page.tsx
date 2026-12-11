@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
+import { leerTodas } from "@/lib/supabase/leerTodas";
 import { construirDiagnosticoPrevision, generarMeses, type CategoriaInfo, type MovimientoPrevisto } from "@/lib/prevision";
 import { calcularInteresesPrevistos } from "@/lib/intereses";
 import { mapaMediaPorCategoria, type MovimientoHistorico } from "@/lib/deteccionPatrones";
@@ -30,11 +31,7 @@ export default async function DiagnosticoPrevisionPage({
       supabase.from("movimientos_previstos").select("*"),
       supabase.from("categorias").select("id, nombre, categoria_padre_id"),
       supabase.from("cuentas").select("id, saldo_actual, es_remunerada, tipo_interes").eq("activa", true),
-      supabase
-        .from("movimientos")
-        .select("descripcion, categoria_id, tipo, importe, fecha")
-        .in("tipo", ["ingreso", "gasto"])
-        .gte("fecha", desde.toISOString().slice(0, 10)),
+      leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha").in("tipo", ["ingreso", "gasto"]).gte("fecha", desde.toISOString().slice(0, 10))),
       user ? obtenerConfiguracion(supabase, user.id) : null,
     ]);
 
