@@ -199,7 +199,10 @@ apunte como cumplido. Es lo mismo que ya hace la conciliación de previstos. Esp
    gastos mezclados.
 4. **Apunte duplicado**: el apunte "Pago final Yamaha XMAX (valor residual)" (3073,15 €) repite el
    valor residual que la previsión ya saca del plan de la deuda, así que se contaría dos veces.
-   Propuesta: borrarlo o desactivarlo. Espera tu OK.
+   **Hecho (12-12-2026, con el OK de Pablo)**: borrado. Copia en
+   `respaldo_glosario_v2_20261212_previsto_xmax`. El pago final sigue en la previsión porque sale de la
+   ficha de la deuda (valor residual 3073,15 € el 25-06-2028). La cuota mensual prevista no se ha
+   tocado.
 5. **Categorías que mezclan partidas**:
    - **Nómina**: 8 cobros en 7 meses, de 2137,83 a 2353,02 €. Un mes tiene dos cobros, probablemente
      paga extra o atrasos. Si hay paga extra, conviene una categoría propia para que vaya literal en su
@@ -249,8 +252,8 @@ apunte como cumplido. Es lo mismo que ya hace la conciliación de previstos. Esp
 - **Selector del movimiento nuevo**: si las cuentas cerradas deben salir o no. Hoy salen, marcadas y
   con error si se eligen.
 - **Tipos de interés**: tipos variables con fecha, y tramos de saldo.
-- **Propuestas de este informe**: el apunte al llegar el movimiento real, el apunte duplicado del XMAX
-  y el tratamiento de los movimientos grandes.
+- **Propuestas de este informe**: el apunte al llegar el movimiento real y el tratamiento de los
+  movimientos grandes.
 
 ## Notas técnicas
 

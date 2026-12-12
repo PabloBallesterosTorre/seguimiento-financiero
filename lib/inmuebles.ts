@@ -232,3 +232,19 @@ export function valorInmueblesEnMes(
       .reduce((s, i) => s + valorTuParte(i), 0)
   );
 }
+
+// Aquí y no en el formulario (que es de cliente): la página de activos, que es de servidor,
+// también pone la etiqueta del tipo.
+// Lista abierta (glosario): estos son los habituales, y "Otro" cubre el resto.
+export const TIPOS_ACTIVO = [
+  { value: "vivienda", label: "Vivienda" },
+  { value: "vehiculo", label: "Vehículo (coche, moto…)" },
+  { value: "garaje", label: "Garaje / trastero" },
+  { value: "local", label: "Local" },
+  { value: "terreno", label: "Terreno" },
+  { value: "otro", label: "Otro" },
+];
+
+export function etiquetaTipoActivo(tipo: string | null | undefined): string {
+  return TIPOS_ACTIVO.find((t) => t.value === tipo)?.label ?? (tipo || "Activo");
+}

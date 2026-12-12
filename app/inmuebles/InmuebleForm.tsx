@@ -1,24 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { USOS_INMUEBLE } from "@/lib/inmuebles";
+import { TIPOS_ACTIVO, USOS_INMUEBLE } from "@/lib/inmuebles";
 import { btnPrimaryClass, btnSecondaryClass, cardClass, inputClass, labelClass } from "@/components/formStyles";
 
 export type DeudaOption = { id: string; nombre: string };
 
-// Lista abierta (glosario): estos son los habituales, y "Otro" cubre el resto.
-export const TIPOS_ACTIVO = [
-  { value: "vivienda", label: "Vivienda" },
-  { value: "vehiculo", label: "Vehículo (coche, moto…)" },
-  { value: "garaje", label: "Garaje / trastero" },
-  { value: "local", label: "Local" },
-  { value: "terreno", label: "Terreno" },
-  { value: "otro", label: "Otro" },
-];
-
-export function etiquetaTipoActivo(tipo: string | null | undefined): string {
-  return TIPOS_ACTIVO.find((t) => t.value === tipo)?.label ?? (tipo || "Activo");
-}
 
 export type FichaInmueble = {
   id?: string;
