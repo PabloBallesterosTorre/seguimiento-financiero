@@ -3,9 +3,9 @@ import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerConfiguracion } from "@/lib/configuracion";
 import { formatMonedaTabla as formatMoneda, formatPorcentaje } from "@/lib/formato";
-import { estadoHipoteca, etiquetaUso, rendimientoInmueble, revalorizacion, valorTuParte } from "@/lib/inmuebles";
+import { estadoHipoteca, etiquetaTipoActivo, etiquetaUso, rendimientoInmueble, revalorizacion, valorTuParte } from "@/lib/inmuebles";
 import { crearInmueble } from "./actions";
-import { NuevoInmueble, etiquetaTipoActivo } from "./InmuebleForm";
+import { NuevoInmueble } from "./InmuebleForm";
 import { inicioVentana, movimientosPorInmueble } from "./datos";
 
 function Kpi({ label, valor, nota, tono }: { label: string; valor: string; nota?: string; tono?: "danger" | "success" }) {
