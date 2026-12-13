@@ -363,6 +363,14 @@ Lo pediste comprobar antes de bloquear nada, y **no se ha bloqueado nada**.
 - **Si quieres bloquear el nombre y el tipo**, dímelo y se quitan del formulario de edición y de la
   base de datos.
 
+**Resuelto (13-12-2026)**: Pablo pidió bloquearlos, y ya no se pueden cambiar.
+- **Formulario**: al editar una cuenta, el nombre y el tipo solo se ven. Al crearla se avisa de que
+  después no se podrán cambiar.
+- **Servidor**: la acción de editar ya no los envía.
+- **Base de datos**: la migración `0045_cuentas_nombre_tipo_fijos.sql` rechaza cualquier cambio. No
+  toca datos: las 11 cuentas ya tenían un tipo válido (corriente o ahorro).
+- **El resto de la ficha** sigue editable: banco, propiedad, IBAN y remuneración.
+
 ## Mejora 3: tipos variables y tramos
 
 Pendiente de que lo confirmes más adelante, como dice la v2. No se ha hecho nada.

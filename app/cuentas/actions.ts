@@ -78,11 +78,17 @@ export async function actualizarCuenta(formData: FormData): Promise<ResultadoCue
   const supabase = await createClient();
   const id = formData.get("id") as string;
 
-  const campos = leerCamposCuenta(formData);
-  const error = validarCuenta(campos);
+  // El nombre y el tipo no se cambian (decisión de Pablo, glosario v2): se toman los que ya
+  // tiene la cuenta, solo para validar el resto, y no se envían en la actualización.
+  const { data: actual } = await supabase.from("cuentas").select("tipo").eq("id", id).maybeSingle();
+  if (!actual) return { ok: false, error: "No se encuentra la cuenta." };
+  const { nombre: _nombre, tipo: _tipo, ...editables } = leerCamposCuenta(formData);
+  void _nombre;
+  void _tipo;
+  const error = validarCuenta({ ...editables, tipo: actual.tipo as string });
   if (error) return { ok: false, error };
 
-  const { error: errorCambio } = await supabase.from("cuentas").update(campos).eq("id", id);
+  const { error: errorCambio } = await supabase.from("cuentas").update(editables).eq("id", id);
   if (errorCambio) return { ok: false, error: mensajeParaUsuario(errorCambio, "No se ha podido guardar la cuenta.") };
 
   revalidatePath("/cuentas");

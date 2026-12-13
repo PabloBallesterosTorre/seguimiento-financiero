@@ -94,26 +94,43 @@ export function CuentaForm({
           ¿No está? Créalo en <a href="/bancos" className="font-semibold text-accent">Bancos</a>.
         </p>
       </div>
-      <div>
-        <label className={labelClass}>Nombre de la cuenta</label>
-        <input
-          name="nombre"
-          required
-          defaultValue={cuenta?.nombre}
-          className={inputClass}
-          placeholder="Cuenta corriente"
-        />
-      </div>
-      <div>
-        <label className={labelClass}>Tipo</label>
-        {/* Dos tipos y nada más (glosario, punto 7). "Conjunta" no es un tipo: de quién es
-            el dinero se dice en Propiedad, que es un eje aparte. Así una cuenta puede ser
-            de ahorro Y conjunta a la vez (tanda 12). */}
-        <select name="tipo" defaultValue={cuenta?.tipo === "conjunta" ? "corriente" : cuenta?.tipo ?? "corriente"} className={inputClass}>
-          <option value="corriente">Corriente (a la vista)</option>
-          <option value="ahorro">Ahorro / remunerada</option>
-        </select>
-      </div>
+      {/* Glosario v2, mejora 2 (decisión de Pablo, 13-12-2026): el nombre y el tipo de una
+          cuenta no cambian. Se eligen al crearla y después solo se ven. La base de datos
+          también lo impide. */}
+      {cuenta ? (
+        <>
+          <div>
+            <span className={labelClass}>Nombre de la cuenta</span>
+            <p className="py-2.5 text-sm font-semibold text-ink">{cuenta.nombre}</p>
+            <p className="text-xs text-ink-tertiary">No se puede cambiar.</p>
+          </div>
+          <div>
+            <span className={labelClass}>Tipo</span>
+            <p className="py-2.5 text-sm font-semibold text-ink">
+              {cuenta.tipo === "ahorro" ? "Ahorro / remunerada" : "Corriente (a la vista)"}
+            </p>
+            <p className="text-xs text-ink-tertiary">No se puede cambiar.</p>
+          </div>
+        </>
+      ) : (
+        <>
+          <div>
+            <label className={labelClass}>Nombre de la cuenta</label>
+            <input name="nombre" required className={inputClass} placeholder="Cuenta corriente" />
+            <p className="mt-1.5 text-xs text-ink-tertiary">Después no se podrá cambiar.</p>
+          </div>
+          <div>
+            <label className={labelClass}>Tipo</label>
+            {/* Dos tipos y nada más (glosario, punto 7). "Conjunta" no es un tipo: de quién es
+                el dinero se dice en Propiedad, que es un eje aparte (tanda 12). */}
+            <select name="tipo" defaultValue="corriente" className={inputClass}>
+              <option value="corriente">Corriente (a la vista)</option>
+              <option value="ahorro">Ahorro / remunerada</option>
+            </select>
+            <p className="mt-1.5 text-xs text-ink-tertiary">Después no se podrá cambiar.</p>
+          </div>
+        </>
+      )}
       <div>
         <label className={labelClass}>Propiedad</label>
         <select name="ambito" value={ambito} onChange={(e) => setAmbito(e.target.value)} className={inputClass}>
