@@ -345,6 +345,10 @@ apunte, sea de la fecha que sea, como hasta ahora.
 Su último movimiento es del 08-12-2026 (el vaciado). Si confirmas que se cerró ese día, se registra
 ese cierre y a partir de ahí se aplica la regla normal.
 
+**Resuelto (13-12-2026)**: Pablo confirmó que se cerró el 08-12-2026. Ese cierre se ha anotado en el
+registro de la cuenta, a nombre de Pablo. No tiene ningún movimiento posterior a esa fecha. Desde
+ahora admite, con aviso, lo que sea de esa fecha o anterior, y rechaza lo posterior.
+
 ### Para Pablo: el nombre y el tipo de una cuenta SÍ se pueden cambiar hoy
 
 Lo pediste comprobar antes de bloquear nada, y **no se ha bloqueado nada**.
