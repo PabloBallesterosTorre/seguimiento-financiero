@@ -33,7 +33,8 @@ export function EstadoCuenta({
         confirmando ? (
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-[13px] text-ink-secondary">
-              Una cuenta cerrada no admite movimientos, traspasos ni apuntes. ¿La cierras?
+              Desde hoy solo admitirá movimientos, traspasos y apuntes con fecha igual o anterior al cierre, y
+              dejará de salir en los selectores. El cierre queda registrado. ¿La cierras?
             </span>
             <button type="button" onClick={() => enviar("cerrada")} className={btnPrimaryClass}>
               Sí, cerrar cuenta

@@ -38,18 +38,22 @@ function FormBanco({
         <label className={labelClass}>Nombre del banco</label>
         <input name="nombre" required defaultValue={banco?.nombre} className={inputClass} placeholder="Mi banco" />
       </div>
-      {!banco && (
-        <div>
-          <label className={labelClass}>Logo (opcional)</label>
-          <input
-            name="logo"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="block w-full text-[13px] text-ink-secondary file:mr-3 file:rounded-btn file:border-0 file:bg-chip file:px-3 file:py-2 file:text-[13px] file:font-semibold file:text-ink"
-          />
-          <p className="mt-1.5 text-xs text-ink-tertiary">PNG, JPEG o WebP, hasta 512 KB. Sin logo, se muestra la inicial.</p>
-        </div>
-      )}
+      {/* Glosario v2, mejora 1: el logo de un banco propio es obligatorio. Al editar, si no
+          se sube otro, se mantiene el actual (nunca queda vacío). */}
+      <div>
+        <label className={labelClass}>{banco ? "Cambiar logo (opcional)" : "Logo"}</label>
+        <input
+          name="logo"
+          type="file"
+          required={!banco}
+          accept="image/png,image/jpeg,image/webp"
+          className="block w-full text-[13px] text-ink-secondary file:mr-3 file:rounded-btn file:border-0 file:bg-chip file:px-3 file:py-2 file:text-[13px] file:font-semibold file:text-ink"
+        />
+        <p className="mt-1.5 text-xs text-ink-tertiary">
+          PNG, JPEG o WebP, hasta 512 KB.{" "}
+          {banco ? "Si no subes otro, se mantiene el actual." : "Es obligatorio: sin logo no se crea el banco."}
+        </p>
+      </div>
       {error && (
         <p role="alert" className="rounded-btn bg-danger/10 px-3 py-2.5 text-[13px] font-semibold text-danger sm:col-span-2">
           {error}

@@ -5,6 +5,19 @@ import { createClient } from "@/lib/supabase/server";
 import { reforzarRegla } from "@/lib/reglas";
 import { etiquetarPorReglas } from "@/lib/etiquetasServidor";
 import { vincularInmueblesPorCategoria } from "@/lib/inmueblesServidor";
+import { clasificarFecha, motivoRechazoCorto, nombreCuenta } from "@/lib/cuentasCerradas";
+import { cargarCuentasConCierre } from "@/lib/cuentasCerradasServidor";
+
+// Glosario v2, mejora 2: filas que no se importan (con su motivo) y filas que se importan con
+// aviso (cuenta cerrada, fecha igual o anterior a su cierre).
+export type FilaListada = { fecha: string; descripcion: string; importe: number; motivo: string };
+
+const resumenFila = (f: { fecha: string; descripcion: string; importe: number }, motivo: string): FilaListada => ({
+  fecha: f.fecha,
+  descripcion: f.descripcion,
+  importe: f.importe,
+  motivo,
+});
 
 export type FilaImportar = {
   fecha: string;
@@ -35,8 +48,9 @@ export type FilaTraspasoImportar = {
   cuentaContraparteId: string;
 };
 
-export async function importarMovimientos(cuenta_id: string, filas: FilaImportar[]) {
+export async function importarMovimientos(cuenta_id: string, filasArchivo: FilaImportar[]) {
   const supabase = await createClient();
+  let filas = filasArchivo;
 
   const {
     data: { user },
@@ -44,6 +58,36 @@ export async function importarMovimientos(cuenta_id: string, filas: FilaImportar
 
   if (!user) return { ok: false as const, error: "No autenticado." };
   if (filas.length === 0) return { ok: false as const, error: "No hay filas que importar." };
+
+  // Glosario v2, mejora 2: en una cuenta cerrada solo entran las filas con fecha igual o
+  // anterior a su cierre (se listan aparte, con aviso). Las posteriores no se importan y se
+  // listan con su motivo. El resto del archivo entra igual.
+  const rechazados: FilaListada[] = [];
+  const conAviso: FilaListada[] = [];
+  const cuenta = (await cargarCuentasConCierre(supabase, [cuenta_id])).get(cuenta_id);
+  if (cuenta && !cuenta.activa) {
+    const admitidas: FilaImportar[] = [];
+    for (const f of filas) {
+      const motivo = motivoRechazoCorto(cuenta, f.fecha);
+      if (motivo) rechazados.push(resumenFila(f, motivo));
+      else {
+        admitidas.push(f);
+        conAviso.push(resumenFila(f, `${nombreCuenta(cuenta)} está cerrada; el movimiento es anterior a su cierre`));
+      }
+    }
+    filas = admitidas;
+    if (filas.length === 0) {
+      return {
+        ok: true as const,
+        importados: 0,
+        conciliados: 0,
+        operaciones: 0,
+        inversionesNuevas: 0,
+        rechazados,
+        conAviso,
+      };
+    }
+  }
 
   // Toda la importación ocurre dentro de una única función de Postgres (migración 0020),
   // que se ejecuta en una sola transacción: o entran todos los movimientos, sus
@@ -135,6 +179,8 @@ export async function importarMovimientos(cuenta_id: string, filas: FilaImportar
     conciliados: resultado.conciliados,
     operaciones: resultado.operaciones,
     inversionesNuevas: resultado.inversiones_nuevas,
+    rechazados,
+    conAviso,
   };
 }
 
@@ -149,22 +195,35 @@ export async function importarTraspasos(cuentaId: string, filasArchivo: FilaTras
   if (!user) return { ok: false as const, error: "No autenticado." };
   if (filas.length === 0) return { ok: false as const, error: "No hay traspasos que importar." };
 
-  // Glosario v2, mejora 2: no hay traspasos con una cuenta cerrada. Las filas cuya otra
-  // cuenta está cerrada no se importan y se listan; el resto del archivo entra igual.
-  const { data: cerradas } = await supabase
-    .from("cuentas")
-    .select("id")
-    .eq("activa", false)
-    .in("id", [cuentaId, ...filas.map((f) => f.cuentaContraparteId)]);
-  const idsCerradas = new Set((cerradas ?? []).map((c) => c.id as string));
-  if (idsCerradas.has(cuentaId)) {
-    return { ok: false as const, error: "La cuenta está cerrada: no admite movimientos ni traspasos." };
-  }
-  const rechazados = filas
-    .filter((f) => idsCerradas.has(f.cuentaContraparteId))
-    .map((f) => `${f.fecha} ${f.descripcion} (${f.importe})`);
-  filas = filas.filter((f) => !idsCerradas.has(f.cuentaContraparteId));
-  if (filas.length === 0) return { ok: true as const, importados: 0, rechazados };
+  // Glosario v2, mejora 2: un traspaso con una cuenta cerrada (esta o la otra) solo entra si
+  // su fecha es igual o anterior al cierre, y se lista como situación anómala. Si es
+  // posterior, no se importa y se lista con su motivo. El resto del archivo entra igual.
+  const cuentas = await cargarCuentasConCierre(supabase, [cuentaId, ...filas.map((f) => f.cuentaContraparteId)]);
+  const rechazados: FilaListada[] = [];
+  const conAviso: FilaListada[] = [];
+  filas = filas.filter((f) => {
+    const implicadas = [cuentas.get(cuentaId), cuentas.get(f.cuentaContraparteId)].filter(
+      (c): c is NonNullable<typeof c> => Boolean(c)
+    );
+    for (const c of implicadas) {
+      const motivo = motivoRechazoCorto(c, f.fecha);
+      if (motivo) {
+        rechazados.push(resumenFila(f, `${nombreCuenta(c)}: ${motivo}`));
+        return false;
+      }
+    }
+    const cerradas = implicadas.filter((c) => clasificarFecha(c, f.fecha) === "antes_del_cierre");
+    if (cerradas.length > 0) {
+      conAviso.push(
+        resumenFila(
+          f,
+          `situación anómala: traspaso con ${cerradas.map(nombreCuenta).join(" y ")}, cerrada; es anterior a su cierre`
+        )
+      );
+    }
+    return true;
+  });
+  if (filas.length === 0) return { ok: true as const, importados: 0, rechazados, conAviso };
 
   // Igual que arriba: las dos filas de cada traspaso y los saldos de ambas cuentas entran
   // en una sola transacción, para que nunca quede medio traspaso registrado.
@@ -188,5 +247,5 @@ export async function importarTraspasos(cuentaId: string, filasArchivo: FilaTras
   revalidatePath("/cuentas");
   revalidatePath("/home");
 
-  return { ok: true as const, importados: (data as { importados: number }).importados, rechazados };
+  return { ok: true as const, importados: (data as { importados: number }).importados, rechazados, conAviso };
 }

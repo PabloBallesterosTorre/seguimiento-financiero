@@ -51,6 +51,7 @@ import { sugerirCategoria, type ReglaCategorizacion } from "@/lib/categorizacion
 import { obtenerConfiguracion } from "@/lib/configuracion";
 import { obtenerOrdenTabla } from "@/lib/ordenTabla";
 import { encontrarCandidatosTraspaso, type CandidatoTraspaso } from "@/lib/traspasos";
+import { conFechaCierre } from "@/lib/cuentasCerradasServidor";
 
 type Movimiento = {
   id: string;
@@ -161,11 +162,12 @@ export default async function MovimientosPage({
   const etiquetaFiltro = etiquetas.find((e) => e.id === etiquetaParam) ?? null;
 
   const categoriasOrdenadas = ordenarCategoriasJerarquia(categorias ?? []);
-  // Glosario v2, mejora 2: las cuentas cerradas siguen saliendo en los selectores, marcadas,
-  // y si se elige una para un movimiento o un traspaso, la app da error. Las abiertas primero.
-  const cuentas = [...(cuentasTodas ?? [])]
-    .sort((a, b) => Number(b.activa) - Number(a.activa))
-    .map((c) => ({ ...c, nombre: c.activa ? c.nombre : `${c.nombre} (cerrada)` }));
+  // Glosario v2, mejora 2: las cuentas cerradas llevan su fecha de cierre. En el alta de un
+  // movimiento o de un traspaso solo se ofrecen si la fecha es igual o anterior al cierre (lo
+  // decide el formulario al cambiar la fecha). Las abiertas primero.
+  const cuentas = (await conFechaCierre(supabase, [...(cuentasTodas ?? [])])).sort(
+    (a, b) => Number(b.activa) - Number(a.activa)
+  );
   const cuentaAbierta = new Map(cuentas.map((c) => [c.id, Boolean(c.activa)]));
   const hayCuentas = cuentas.length > 0;
   const hoy = new Date().toISOString().slice(0, 10);
@@ -202,7 +204,10 @@ export default async function MovimientosPage({
       .filter(
         (c) =>
           c.id !== m.cuenta_id &&
+          // Glosario v2: las cuentas cerradas nunca entran en el emparejamiento automático
+          // (ni como la otra cuenta ni como la del propio movimiento).
           cuentaAbierta.get(c.id) &&
+          cuentaAbierta.get(m.cuenta_id ?? "") &&
           ambitoPorCuenta.get(c.id) === ambitoPorCuenta.get(m.cuenta_id ?? "")
       )
       .map((c) => ({ id: c.id, label: nombreCuenta.get(c.id) ?? c.nombre }));
@@ -243,11 +248,16 @@ export default async function MovimientosPage({
       .filter((m) => m.tipo === "gasto" || m.tipo === "ingreso")
       .map((m) => [
         m.id,
-        encontrarCandidatosTraspaso(
+        // Glosario v2: las cuentas cerradas quedan fuera de las parejas sugeridas, aunque el
+        // movimiento sea anterior al cierre. Con ellas el traspaso solo se crea a mano.
+        !cuentaAbierta.get(m.cuenta_id ?? "")
+          ? []
+          : encontrarCandidatosTraspaso(
           m,
           todos.filter(
             (o) =>
               o.tipo !== "inversion" &&
+              cuentaAbierta.get(o.cuenta_id ?? "") === true &&
               ambitoPorCuenta.get(o.cuenta_id ?? "") === ambitoPorCuenta.get(m.cuenta_id ?? "")
           )
         ),

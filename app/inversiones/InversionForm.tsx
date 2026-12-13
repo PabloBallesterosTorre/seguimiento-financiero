@@ -132,12 +132,15 @@ export function InversionForm({
           <label className={labelClass}>Cuenta donde está custodiada</label>
           <select name="cuenta_id" defaultValue={inversion?.cuenta_id ?? ""} className={inputClass}>
             <option value="">Sin especificar</option>
-            {cuentas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.banco_nombre} — {c.nombre}
-                {c.activa === false ? " (cerrada)" : ""}
-              </option>
-            ))}
+            {/* Glosario v2, mejora 2: las cerradas no salen, salvo la ya elegida. */}
+            {cuentas
+              .filter((c) => c.activa !== false || c.id === inversion?.cuenta_id)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.banco_nombre} — {c.nombre}
+                  {c.activa === false ? " (cerrada)" : ""}
+                </option>
+              ))}
           </select>
           <p className="mt-1.5 text-xs text-ink-tertiary">
             El valor de la inversión no suma al saldo de la cuenta, suma aparte al patrimonio.

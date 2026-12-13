@@ -12,6 +12,7 @@ import { proyectar } from "@/lib/proyeccion";
 import { leerDatosProyeccion } from "@/lib/proyeccionDatos";
 import { cambiarEstadoCuenta } from "../actions";
 import { EstadoCuenta } from "./EstadoCuenta";
+import { fechaLegible } from "@/lib/cuentasCerradas";
 
 const PERIODICIDADES: Record<string, string> = {
   diaria: "diaria",
@@ -46,10 +47,23 @@ export default async function CuentaFichaPage({ params }: { params: Promise<{ id
   if (!cuenta) notFound();
 
   const hoy = new Date().toISOString().slice(0, 10);
-  const [bancos, { data: deudas }] = await Promise.all([
+  const [bancos, { data: deudas }, { data: registroEstados }, { data: sesion }] = await Promise.all([
     leerBancos(supabase),
     supabase.from("deudas").select("id, nombre").eq("cuenta_id", id),
+    // Glosario v2, mejora 2: registro de cierres y aperturas (solo lectura; no se edita ni
+    // se borra desde la app). Lo escribe la base de datos al cambiar el estado.
+    supabase
+      .from("cuentas_estado_log")
+      .select("id, accion, fecha, realizado_por, created_at")
+      .eq("cuenta_id", id)
+      .order("created_at", { ascending: false }),
+    supabase.auth.getUser(),
   ]);
+  const usuarioActual = sesion?.user?.id ?? null;
+  // Fecha de cierre vigente: la del último cierre mientras la cuenta sigue cerrada.
+  const ultimoRegistro = (registroEstados ?? [])[0];
+  const fechaCierre =
+    !cuenta.activa && ultimoRegistro?.accion === "cierre" ? (ultimoRegistro.fecha as string) : null;
   const banco = bancos.find((b) => b.id === cuenta.banco_id);
   const abierta = Boolean(cuenta.activa);
   const formatEUR = (v: number) => formatMoneda(v, cuenta.moneda ?? "EUR");
@@ -146,9 +160,29 @@ export default async function CuentaFichaPage({ params }: { params: Promise<{ id
           <p className="mt-1.5 mb-4 max-w-3xl text-[13px] text-ink-secondary">
             {abierta
               ? "Para cerrarla, su saldo tiene que estar a cero y no puede ser la cuenta de pago de ninguna deuda (cámbiala antes en la ficha de la deuda). Las cuentas no se eliminan."
-              : "Cerrada: no admite movimientos, traspasos ni apuntes, y sigue apareciendo en las listas. Puedes reabrirla cuando quieras."}
+              : fechaCierre
+                ? `Cerrada desde el ${fechaLegible(fechaCierre)}. Solo admite movimientos, traspasos y apuntes con fecha igual o anterior al cierre (con aviso); para fechas posteriores, reábrela. No sale en los selectores ni en la lista de cuentas abiertas.`
+                : "Cerrada antes de que existiera el registro de estados, así que no consta su fecha de cierre: no admite movimientos, traspasos ni apuntes de ninguna fecha. Si necesitas registrar alguno, reábrela."}
           </p>
           <EstadoCuenta id={id} abierta={abierta} action={cambiarEstadoCuenta} />
+          <div className="mt-5">
+            <h3 className="text-[13px] font-semibold text-ink">Historial de estado</h3>
+            {(registroEstados ?? []).length === 0 ? (
+              <p className="mt-1.5 text-[13px] text-ink-tertiary">
+                Sin cambios registrados. El registro empieza con esta versión; los cambios anteriores no se reconstruyen.
+              </p>
+            ) : (
+              <ul className="mt-1.5 space-y-1 text-[13px] text-ink-secondary">
+                {(registroEstados ?? []).map((r) => (
+                  <li key={r.id as string}>
+                    <span className="font-semibold text-ink">{r.accion === "cierre" ? "Cierre" : "Apertura"}</span> ·{" "}
+                    {fechaLegible(r.fecha as string)} ·{" "}
+                    {r.realizado_por && r.realizado_por === usuarioActual ? "por ti" : r.realizado_por ? "por otro usuario" : "por el sistema"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
 
         {cuenta.es_remunerada && (

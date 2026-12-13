@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { cuentaVisibleEnSelector } from "@/lib/cuentasCerradas";
 import { sugerirCategoria, type ReglaCategorizacion } from "@/lib/categorizacion";
 import type { CategoriaJerarquica } from "@/lib/categorias";
 import { inputClass, labelClass, btnPrimaryClass } from "@/components/formStyles";
 
-type Cuenta = { id: string; nombre: string; banco_nombre: string };
+// `activa` y `fechaCierre` (glosario v2, mejora 2): una cuenta cerrada solo se ofrece si la
+// fecha del movimiento es igual o anterior a su cierre, y se marca «cerrada».
+type Cuenta = { id: string; nombre: string; banco_nombre: string; activa?: boolean; fechaCierre?: string | null };
 
 export function MovimientoForm({
   action,
@@ -23,6 +26,10 @@ export function MovimientoForm({
   inmuebles?: { id: string; nombre: string }[];
 }) {
   const categoriaRef = useRef<HTMLSelectElement>(null);
+  const [fecha, setFecha] = useState(hoy);
+  const visibles = cuentas.filter((c) =>
+    cuentaVisibleEnSelector({ id: c.id, activa: c.activa !== false, fechaCierre: c.fechaCierre ?? null }, { fecha })
+  );
 
   function onDescripcionChange(descripcion: string) {
     const sugerida = sugerirCategoria(descripcion, reglas);
@@ -35,14 +42,22 @@ export function MovimientoForm({
     <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <div>
         <label className={labelClass}>Fecha</label>
-        <input name="fecha" type="date" required defaultValue={hoy} className={inputClass} />
+        <input
+          name="fecha"
+          type="date"
+          required
+          value={fecha}
+          onChange={(e) => setFecha(e.target.value)}
+          className={inputClass}
+        />
       </div>
       <div>
         <label className={labelClass}>Cuenta</label>
         <select name="cuenta_id" required className={inputClass}>
-          {cuentas.map((cuenta) => (
+          {visibles.map((cuenta) => (
             <option key={cuenta.id} value={cuenta.id}>
               {cuenta.banco_nombre} — {cuenta.nombre}
+              {cuenta.activa === false ? " (cerrada)" : ""}
             </option>
           ))}
         </select>

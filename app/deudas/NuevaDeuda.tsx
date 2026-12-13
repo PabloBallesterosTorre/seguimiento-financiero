@@ -128,12 +128,14 @@ export function NuevaDeuda({
             <option value="" disabled>
               Elige la cuenta
             </option>
-            {cuentas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
-                {c.activa === false ? " (cerrada)" : ""}
-              </option>
-            ))}
+            {/* Glosario v2, mejora 2: las cuentas cerradas no salen en los selectores. */}
+            {cuentas
+              .filter((c) => c.activa !== false)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
+                </option>
+              ))}
           </select>
           <p className="mt-1.5 text-xs text-ink-tertiary">La cuenta desde la que se pagan las cuotas; el banco sale de ella.</p>
         </div>
