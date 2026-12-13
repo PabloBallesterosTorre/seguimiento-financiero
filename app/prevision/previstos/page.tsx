@@ -37,8 +37,11 @@ export default async function PrevistosPage() {
     ]);
 
   const moneda = config?.moneda_base ?? "EUR";
-  // Las cuentas cerradas siguen en el selector, marcadas y al final (glosario v2, mejora 2).
+  // Glosario v2, mejora 2: las cuentas cerradas no salen en el selector, salvo las que ya
+  // usa algún apunte (para no perder el dato al editarlo), marcadas y al final.
+  const cuentasEnUso = new Set((previstos ?? []).map((p) => p.cuenta_id as string | null).filter(Boolean));
   const cuentasSelector = [...(cuentas ?? [])]
+    .filter((c) => c.activa !== false || cuentasEnUso.has(c.id))
     .sort((a, b) => Number(b.activa) - Number(a.activa))
     .map((c) => ({ ...c, nombre: c.activa ? c.nombre : `${c.nombre} (cerrada)` }));
   const categoriaPadreId = new Map((categorias ?? []).map((c) => [c.id, c.categoria_padre_id as string | null]));

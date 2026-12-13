@@ -20,7 +20,8 @@ import { sugerirCategoria, type ReglaCategorizacion } from "@/lib/categorizacion
 import type { CategoriaJerarquica } from "@/lib/categorias";
 import { importeEstimado, previstosCoincidentes, type MovimientoPrevisto } from "@/lib/prevision";
 import { mesDe, type OpcionesMesFinanciero } from "@/lib/mesFinanciero";
-import { importarMovimientos, importarTraspasos, type FilaImportar } from "./actions";
+import { importarMovimientos, importarTraspasos, type FilaImportar, type FilaListada } from "./actions";
+import { clasificarFecha, fechaLegible } from "@/lib/cuentasCerradas";
 import { formatMoneda } from "@/lib/formato";
 
 type Cuenta = {
@@ -30,6 +31,7 @@ type Cuenta = {
   iban: string | null;
   ambito?: string | null;
   activa?: boolean;
+  fechaCierre?: string | null;
 };
 type InversionConocida = { id: string; nombre: string; isin: string | null };
 type MovimientoExistente = { cuenta_id: string; fecha: string; importe: number; descripcion: string };
@@ -173,6 +175,11 @@ export function ImportarCSV({
   const [filasPreview, setFilasPreview] = useState<FilaPrevia[]>([]);
   const [importando, setImportando] = useState(false);
   const [resultado, setResultado] = useState<string | null>(null);
+  // Glosario v2, mejora 2: filas no importadas (con motivo) y filas importadas con aviso.
+  const [listasResultado, setListasResultado] = useState<{ rechazados: FilaListada[]; conAviso: FilaListada[] }>({
+    rechazados: [],
+    conAviso: [],
+  });
 
   const filasCSV = useMemo(() => {
     if (modoArchivo === "xlsx") return filasCrudas;
@@ -537,6 +544,7 @@ export function ImportarCSV({
   async function confirmarImportacion() {
     setImportando(true);
     setResultado(null);
+    setListasResultado({ rechazados: [], conAviso: [] });
 
     const filasValidas = filasPreview.filter(
       (f) => f.valida && !f.omitidaPorFechaCorte && (!f.esDuplicado || f.incluirDuplicado)
@@ -592,7 +600,14 @@ export function ImportarCSV({
       const partes = [];
       if (respuestaMovimientos.importados > 0) partes.push(`${respuestaMovimientos.importados} movimientos`);
       if (respuestaTraspasos.importados > 0) partes.push(`${respuestaTraspasos.importados} traspasos`);
-      const rechazados = "rechazados" in respuestaTraspasos ? respuestaTraspasos.rechazados : [];
+      const rechazados = [
+        ...("rechazados" in respuestaMovimientos ? respuestaMovimientos.rechazados : []),
+        ...("rechazados" in respuestaTraspasos ? respuestaTraspasos.rechazados : []),
+      ];
+      const conAviso = [
+        ...("conAviso" in respuestaMovimientos ? respuestaMovimientos.conAviso : []),
+        ...("conAviso" in respuestaTraspasos ? respuestaTraspasos.conAviso : []),
+      ];
       const conciliados = "conciliados" in respuestaMovimientos ? respuestaMovimientos.conciliados : 0;
       const operaciones = "operaciones" in respuestaMovimientos ? respuestaMovimientos.operaciones : 0;
       const inversionesNuevas =
@@ -605,9 +620,8 @@ export function ImportarCSV({
       const sufijo = detalles.length > 0 ? ` (${detalles.join(", ")})` : "";
 
       const avisoRechazados =
-        rechazados.length > 0
-          ? ` No se han importado ${rechazados.length} traspasos porque la otra cuenta está cerrada: ${rechazados.join("; ")}.`
-          : "";
+        rechazados.length > 0 ? ` ${rechazados.length} filas no se han importado (ver la lista).` : "";
+      setListasResultado({ rechazados, conAviso });
       setResultado(
         partes.length > 0
           ? `Se han importado ${partes.join(" y ")} correctamente${sufijo}.${avisoRechazados}`
@@ -636,6 +650,7 @@ export function ImportarCSV({
   const totalImporte = filasAImportar.reduce((suma, f) => suma + f.importe, 0);
   const operacionesDetectadas = filasAImportar.filter((f) => Boolean(f.isin)).length;
   const previewFilasCrudas = filasCSV.slice(0, 8);
+  const cuentaElegida = cuentas.find((c) => c.id === cuentaId);
 
   return (
     <div className="space-y-6">
@@ -650,6 +665,20 @@ export function ImportarCSV({
           {resultado}
         </div>
       )}
+      {listasResultado.conAviso.length > 0 && (
+        <ListaFilas
+          titulo={`Importadas con aviso (${listasResultado.conAviso.length})`}
+          filas={listasResultado.conAviso}
+          clase="border-forecast/40 bg-forecast/10"
+        />
+      )}
+      {listasResultado.rechazados.length > 0 && (
+        <ListaFilas
+          titulo={`No importadas (${listasResultado.rechazados.length})`}
+          filas={listasResultado.rechazados}
+          clase="border-danger/25 bg-danger/8"
+        />
+      )}
 
       <div className="rounded-card border border-border bg-surface p-7 shadow-card space-y-4">
         <div>
@@ -662,6 +691,11 @@ export function ImportarCSV({
             {cuentas.map((cuenta) => (
               <option key={cuenta.id} value={cuenta.id}>
                 {cuenta.banco_nombre} — {cuenta.nombre}
+                {cuenta.activa === false
+                  ? cuenta.fechaCierre
+                    ? ` (cerrada desde el ${fechaLegible(cuenta.fechaCierre)})`
+                    : " (cerrada)"
+                  : ""}
               </option>
             ))}
           </select>
@@ -1207,6 +1241,16 @@ export function ImportarCSV({
             </div>
           )}
 
+          {cuentaElegida?.activa === false && (
+            <p className="rounded-btn border border-forecast/40 bg-forecast/10 px-3 py-2 text-xs text-ink">
+              {cuentaElegida.fechaCierre
+                ? `Esta cuenta está cerrada desde el ${fechaLegible(cuentaElegida.fechaCierre)}. ${
+                    filasAImportar.filter((f) => clasificarFecha({ activa: false, fechaCierre: cuentaElegida.fechaCierre ?? null }, f.fecha) === "antes_del_cierre").length
+                  } filas son anteriores o del mismo día y se importarán con aviso; las posteriores no se importarán (reábrela si son correctas).`
+                : "Esta cuenta está cerrada y no consta su fecha de cierre: no se importará ninguna fila. Reábrela si son correctas."}
+            </p>
+          )}
+
           {filasDuplicadasSinConfirmar.length > 0 && (
             <p className="text-xs text-forecast">
               {filasDuplicadasSinConfirmar.length} filas parecen ya existir en esta cuenta (misma fecha,
@@ -1378,6 +1422,22 @@ export function ImportarCSV({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Glosario v2, mejora 2: lista de filas importadas con aviso o no importadas, con su motivo.
+function ListaFilas({ titulo, filas, clase }: { titulo: string; filas: FilaListada[]; clase: string }) {
+  return (
+    <div className={`rounded-btn border px-4 py-3 text-sm text-ink ${clase}`}>
+      <p className="font-semibold">{titulo}</p>
+      <ul className="mt-1.5 space-y-0.5 text-[13px]">
+        {filas.map((f, i) => (
+          <li key={i}>
+            {fechaLegible(f.fecha)} · {f.descripcion} · {f.importe.toFixed(2).replace(".", ",")} € — {f.motivo}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -148,12 +148,15 @@ function CamposFicha({
         <label className={labelClass}>Cuenta</label>
         <select name="cuenta_id" defaultValue={ficha?.cuenta_id ?? ""} className={inputClass}>
           <option value="">Sin cuenta</option>
-          {cuentas.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.banco_nombre} — {c.nombre}
-              {c.activa ? "" : " (cerrada)"}
-            </option>
-          ))}
+          {/* Glosario v2, mejora 2: las cerradas no salen, salvo la ya elegida. */}
+          {cuentas
+            .filter((c) => c.activa !== false || c.id === ficha?.cuenta_id)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.banco_nombre} — {c.nombre}
+                {c.activa === false ? " (cerrada)" : ""}
+              </option>
+            ))}
         </select>
       </div>
       {!conValor && (

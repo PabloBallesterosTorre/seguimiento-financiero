@@ -6,6 +6,7 @@ import { ImportarCSV } from "./ImportarCSV";
 import { ordenarCategoriasJerarquia } from "@/lib/categorias";
 import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
 import type { MovimientoPrevisto } from "@/lib/prevision";
+import { conFechaCierre } from "@/lib/cuentasCerradasServidor";
 
 export default async function ImportarPage() {
   const supabase = await createClient();
@@ -40,11 +41,12 @@ export default async function ImportarPage() {
     : { activo: false, diaCorte: 25, anclas: [] };
 
   const categoriasOrdenadas = ordenarCategoriasJerarquia(categorias ?? []);
-  // Glosario v2, mejora 2: las cuentas cerradas siguen en la lista, marcadas y al final. Si
-  // se importa en una, la base de datos lo rechaza con un error claro.
-  const cuentasSelector = [...(cuentas ?? [])]
-    .sort((a, b) => Number(b.activa) - Number(a.activa))
-    .map((c) => ({ ...c, nombre: c.activa ? c.nombre : `${c.nombre} (cerrada)` }));
+  // Glosario v2, mejora 2: un archivo trae muchas fechas, así que las cuentas cerradas siguen
+  // en la lista, al final y con su fecha de cierre. Al importar, las filas anteriores o del
+  // mismo día que el cierre entran con aviso y las posteriores se listan como no importadas.
+  const cuentasSelector = (await conFechaCierre(supabase, [...(cuentas ?? [])])).sort(
+    (a, b) => Number(b.activa) - Number(a.activa)
+  );
 
   return (
     <>

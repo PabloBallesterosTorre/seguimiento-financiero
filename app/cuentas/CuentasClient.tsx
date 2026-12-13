@@ -62,8 +62,12 @@ export function CuentasClient({
   const [abierto, setAbierto] = useState<"nueva" | string | null>(abrirNueva ? "nueva" : null);
   const logoDe = new Map(bancos.map((b) => [b.id, b.logoUrl]));
   const { orden, toggle } = useOrdenTabla("cuentas", ordenInicial);
+  // Glosario v2, mejora 2: por defecto se ven las cuentas abiertas; las cerradas, con el filtro.
+  const [verEstado, setVerEstado] = useState<"abiertas" | "cerradas">("abiertas");
+  const numCerradas = cuentas.filter((c) => c.activa === false).length;
+  const cuentasVisibles = cuentas.filter((c) => (verEstado === "cerradas" ? c.activa === false : c.activa !== false));
 
-  const cuentasOrdenadas = ordenarFilas(cuentas, orden, {
+  const cuentasOrdenadas = ordenarFilas(cuentasVisibles, orden, {
     banco: (c) => c.banco_nombre,
     cuenta: (c) => c.nombre,
     tipo: (c) => c.tipo,
@@ -193,6 +197,22 @@ export function CuentasClient({
           + Nueva cuenta
         </button>
       )}
+
+      <div className="flex items-center gap-1 text-[13px]" role="group" aria-label="Estado de las cuentas">
+        {(["abiertas", "cerradas"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setVerEstado(v)}
+            aria-pressed={verEstado === v}
+            className={`rounded-full px-3 py-1 font-semibold ${
+              verEstado === v ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
+            }`}
+          >
+            {v === "abiertas" ? `Abiertas (${cuentas.length - numCerradas})` : `Cerradas (${numCerradas})`}
+          </button>
+        ))}
+      </div>
 
       <div className="overflow-x-auto rounded-card border border-border bg-surface shadow-card">
         <table className="w-full text-sm">

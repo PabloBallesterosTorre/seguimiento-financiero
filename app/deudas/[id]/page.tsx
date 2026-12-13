@@ -98,12 +98,15 @@ export default async function DeudaDetallePage({
           <label htmlFor="cuenta_pago">Cuenta de pago:</label>
           <select id="cuenta_pago" name="cuenta_id" defaultValue={deuda.cuenta_id ?? ""} className={`${inputClass} !w-auto !py-1.5 text-xs`}>
             <option value="">Sin cuenta de pago</option>
-            {(cuentas ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
-                {c.activa === false ? " (cerrada)" : ""}
-              </option>
-            ))}
+            {/* Glosario v2, mejora 2: las cerradas no salen, salvo la ya elegida. */}
+            {(cuentas ?? [])
+              .filter((c) => c.activa !== false || c.id === deuda.cuenta_id)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.banco_nombre ? `${c.banco_nombre} · ${c.nombre}` : c.nombre}
+                  {c.activa === false ? " (cerrada)" : ""}
+                </option>
+              ))}
           </select>
           <button type="submit" className="font-semibold text-accent hover:underline">
             Guardar

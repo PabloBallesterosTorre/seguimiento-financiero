@@ -86,10 +86,13 @@ export default async function CategoriasPage() {
           crearCategoriasSugeridas={crearCategoriasSugeridas}
           obtenerMovimientosDeCategoria={obtenerMovimientosDeCategoria}
           usos={Object.fromEntries(usos)}
-          cuentas={(cuentas ?? []).map((c) => ({
-            id: c.id,
-            label: `${c.banco_nombre} — ${c.nombre}${c.activa ? "" : " (cerrada)"}`,
-          }))}
+          // Glosario v2, mejora 2: las cuentas cerradas no salen en los selectores.
+          cuentas={(cuentas ?? [])
+            .filter((c) => c.activa !== false)
+            .map((c) => ({
+              id: c.id,
+              label: `${c.banco_nombre} — ${c.nombre}`,
+            }))}
           moneda={config?.moneda_base ?? "EUR"}
         />
       </main>

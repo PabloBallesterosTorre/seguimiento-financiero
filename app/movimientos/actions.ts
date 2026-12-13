@@ -9,8 +9,13 @@ import { reconstruirSaldo } from "@/lib/saldos";
 import { etiquetarPorReglas } from "@/lib/etiquetasServidor";
 import { vincularInmueblesPorCategoria } from "@/lib/inmueblesServidor";
 import { mensajeParaUsuario } from "@/lib/errores";
+import { formatMoneda } from "@/lib/formato";
+import { clasificarFecha, fechaLegible, motivoRechazo, nombreCuenta } from "@/lib/cuentasCerradas";
+import { cargarCuentasConCierre } from "@/lib/cuentasCerradasServidor";
 
-export type ResultadoAccion = { ok: true } | { ok: false; error: string };
+// `aviso`: la operación se ha guardado, pero hay algo que el usuario debe saber (p. ej. que
+// la cuenta está cerrada y el movimiento es anterior a su cierre).
+export type ResultadoAccion = { ok: true; aviso?: string } | { ok: false; error: string };
 
 export async function actualizarCategoriaMovimiento(formData: FormData) {
   const supabase = await createClient();
@@ -97,8 +102,14 @@ export async function crearMovimiento(formData: FormData): Promise<ResultadoAcci
     categoria_id = sugerirCategoria(descripcion, reglas ?? []);
   }
 
-  // Una cuenta cerrada no admite movimientos (glosario v2, mejora 2): la base de datos lo
-  // rechaza y aquí se devuelve su motivo.
+  // Glosario v2, mejora 2: en una cuenta cerrada solo entran movimientos con fecha igual o
+  // anterior a su cierre, y con aviso. La base de datos lo impone igualmente; aquí se da el
+  // motivo antes de intentarlo.
+  const cuenta = (await cargarCuentasConCierre(supabase, [cuenta_id])).get(cuenta_id);
+  if (cuenta) {
+    const rechazo = motivoRechazo(cuenta, fecha, "movimientos");
+    if (rechazo) return { ok: false, error: rechazo };
+  }
   const { data: creado, error: errorAlta } = await supabase
     .from("movimientos")
     .insert({
@@ -132,7 +143,7 @@ export async function crearMovimiento(formData: FormData): Promise<ResultadoAcci
 
   // El saldo se reconstruye desde saldo_inicial + movimientos en vez de sumarle el importe
   // al valor anterior: si una operación previa dejó la cuenta descuadrada, esta la repara.
-  await reconstruirSaldo(supabase, cuenta_id);
+  const saldo = await reconstruirSaldo(supabase, cuenta_id);
 
   // El aprendizaje de la regla es una mejora, no parte del contrato de esta alta: el
   // movimiento y el saldo ya se han guardado arriba, así que un fallo aquí se
@@ -149,6 +160,12 @@ export async function crearMovimiento(formData: FormData): Promise<ResultadoAcci
   revalidatePath("/movimientos");
   revalidatePath("/cuentas");
   revalidatePath("/home");
+  if (cuenta && clasificarFecha(cuenta, fecha) === "antes_del_cierre") {
+    return {
+      ok: true,
+      aviso: `La cuenta ${nombreCuenta(cuenta)} está cerrada desde el ${fechaLegible(cuenta.fechaCierre!)}. El movimiento se ha guardado (es anterior al cierre) y su saldo calculado queda en ${formatMoneda(saldo)}. No se regulariza nada más.`,
+    };
+  }
   return { ok: true };
 }
 
@@ -162,14 +179,30 @@ async function ambitosDe(supabase: SupabaseCliente, cuentaIds: string[]) {
   return new Map((data ?? []).map((c) => [c.id as string, (c.ambito as string) ?? "personal"]));
 }
 
-// Glosario v2, mejora 2: no se hacen traspasos con una cuenta cerrada, ni de origen ni de
-// destino. La base de datos también lo impide; aquí se da el motivo antes de intentarlo.
-async function avisoCuentaCerrada(supabase: SupabaseCliente, cuentaIds: string[]): Promise<string | null> {
-  const { data } = await supabase.from("cuentas").select("nombre, banco_nombre, activa").in("id", cuentaIds);
-  const cerrada = (data ?? []).find((c) => c.activa === false);
-  return cerrada
-    ? `La cuenta ${cerrada.banco_nombre} — ${cerrada.nombre} está cerrada: no se pueden hacer traspasos con ella.`
-    : null;
+// Glosario v2, mejora 2: un traspaso con una cuenta cerrada (origen o destino) solo se admite
+// si su fecha es igual o anterior al cierre, y con aviso de situación anómala. Con fecha
+// posterior, error: hay que reabrirla. La base de datos también lo impone; aquí se da el
+// motivo antes de intentarlo. Las fechas son las de cada pata.
+async function revisarCuentasCerradas(
+  supabase: SupabaseCliente,
+  patas: { cuentaId: string; fecha: string | null }[]
+): Promise<{ error: string } | { aviso: string | null }> {
+  const cuentas = await cargarCuentasConCierre(
+    supabase,
+    patas.map((p) => p.cuentaId)
+  );
+  const cerradas: string[] = [];
+  for (const pata of patas) {
+    const cuenta = cuentas.get(pata.cuentaId);
+    if (!cuenta || cuenta.activa) continue;
+    const rechazo = motivoRechazo(cuenta, pata.fecha, "traspasos");
+    if (rechazo) return { error: rechazo };
+    cerradas.push(`${nombreCuenta(cuenta)} (cerrada desde el ${fechaLegible(cuenta.fechaCierre!)})`);
+  }
+  if (cerradas.length === 0) return { aviso: null };
+  return {
+    aviso: `Situación anómala: el traspaso se ha guardado con una cuenta cerrada — ${cerradas.join(", ")}. Es anterior al cierre, por eso se admite; revisa que sea correcto.`,
+  };
 }
 
 export async function crearTraspaso(formData: FormData): Promise<ResultadoAccion> {
@@ -191,8 +224,11 @@ export async function crearTraspaso(formData: FormData): Promise<ResultadoAccion
     return { ok: false, error: "Elige dos cuentas distintas y un importe mayor que cero." };
   }
 
-  const cerrada = await avisoCuentaCerrada(supabase, [cuenta_origen_id, cuenta_destino_id]);
-  if (cerrada) return { ok: false, error: cerrada };
+  const revision = await revisarCuentasCerradas(supabase, [
+    { cuentaId: cuenta_origen_id, fecha },
+    { cuentaId: cuenta_destino_id, fecha },
+  ]);
+  if ("error" in revision) return { ok: false, error: revision.error };
   const ambitos = await ambitosDe(supabase, [cuenta_origen_id, cuenta_destino_id]);
   if (ambitos.get(cuenta_origen_id) !== ambitos.get(cuenta_destino_id)) {
     return { ok: false, error: AVISO_PROPIEDAD };
@@ -218,7 +254,7 @@ export async function crearTraspaso(formData: FormData): Promise<ResultadoAccion
   revalidatePath("/movimientos");
   revalidatePath("/cuentas");
   revalidatePath("/home");
-  return { ok: true };
+  return revision.aviso ? { ok: true, aviso: revision.aviso } : { ok: true };
 }
 
 // Une dos movimientos ya existentes como las dos patas de un traspaso. Solo cambia su tipo,
@@ -235,7 +271,7 @@ async function vincularPar(
 
   const { data: filas } = await supabase
     .from("movimientos")
-    .select("id, cuenta_id, tipo, importe")
+    .select("id, cuenta_id, tipo, importe, fecha")
     .in("id", [movimientoId, contraparteId]);
 
   if (!filas || filas.length !== 2) return { ok: false, error: "No se encuentran los dos movimientos." };
@@ -248,8 +284,11 @@ async function vincularPar(
   if (Math.sign(Number(filas[0].importe)) === Math.sign(Number(filas[1].importe))) {
     return { ok: false, error: "Una pata tiene que ser una salida y la otra una entrada." };
   }
-  const cerrada = await avisoCuentaCerrada(supabase, [filas[0].cuenta_id, filas[1].cuenta_id]);
-  if (cerrada) return { ok: false, error: cerrada };
+  const revision = await revisarCuentasCerradas(
+    supabase,
+    filas.map((f) => ({ cuentaId: f.cuenta_id as string, fecha: f.fecha as string }))
+  );
+  if ("error" in revision) return { ok: false, error: revision.error };
   const ambitos = await ambitosDe(supabase, [filas[0].cuenta_id, filas[1].cuenta_id]);
   if (ambitos.get(filas[0].cuenta_id) !== ambitos.get(filas[1].cuenta_id)) {
     return { ok: false, error: AVISO_PROPIEDAD };
@@ -271,7 +310,7 @@ async function vincularPar(
         .throwOnError()
     )
   );
-  return { ok: true };
+  return revision.aviso ? { ok: true, aviso: revision.aviso } : { ok: true };
 }
 
 export async function vincularComoTraspaso(formData: FormData): Promise<ResultadoAccion> {
@@ -326,8 +365,17 @@ export async function marcarComoTraspasoConCuenta(formData: FormData): Promise<R
   if (!mov) return { ok: false, error: "No se encuentra el movimiento." };
   if (mov.cuenta_id === cuentaId) return { ok: false, error: "La otra cuenta tiene que ser distinta." };
 
-  const cerrada = await avisoCuentaCerrada(supabase, [mov.cuenta_id, cuentaId]);
-  if (cerrada) return { ok: false, error: cerrada };
+  // Glosario v2, mejora 2: aquí la otra pata se busca sola, y las cuentas cerradas quedan
+  // siempre fuera del emparejamiento automático (aunque el movimiento sea anterior al
+  // cierre). Con una cuenta cerrada el traspaso solo se crea a mano.
+  const cuentasPar = await cargarCuentasConCierre(supabase, [mov.cuenta_id, cuentaId]);
+  const cerrada = [...cuentasPar.values()].find((c) => !c.activa);
+  if (cerrada) {
+    return {
+      ok: false,
+      error: `La cuenta ${nombreCuenta(cerrada)} está cerrada: no se le busca pareja automáticamente. Si el traspaso es anterior a su cierre, regístralo a mano con «Nuevo traspaso».`,
+    };
+  }
   const ambitos = await ambitosDe(supabase, [mov.cuenta_id, cuentaId]);
   if (ambitos.get(mov.cuenta_id) !== ambitos.get(cuentaId)) return { ok: false, error: AVISO_PROPIEDAD };
 

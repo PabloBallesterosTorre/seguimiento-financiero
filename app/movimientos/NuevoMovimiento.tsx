@@ -6,7 +6,7 @@ import type { CategoriaJerarquica } from "@/lib/categorias";
 import type { ReglaCategorizacion } from "@/lib/categorizacion";
 import { btnPrimaryClass, cardClass } from "@/components/formStyles";
 
-type Cuenta = { id: string; nombre: string; banco_nombre: string };
+type Cuenta = { id: string; nombre: string; banco_nombre: string; activa?: boolean; fechaCierre?: string | null };
 
 export function NuevoMovimiento({
   action,
@@ -16,7 +16,7 @@ export function NuevoMovimiento({
   hoy,
   inmuebles = [],
 }: {
-  action: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
+  action: (formData: FormData) => Promise<{ ok: boolean; error?: string; aviso?: string }>;
   cuentas: Cuenta[];
   categorias: CategoriaJerarquica[];
   reglas: ReglaCategorizacion[];
@@ -25,12 +25,32 @@ export function NuevoMovimiento({
 }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Aviso de algo guardado que merece atención (p. ej. movimiento en una cuenta cerrada,
+  // anterior a su cierre). Se queda a la vista hasta que el usuario lo cierra.
+  const [aviso, setAviso] = useState<string | null>(null);
 
   if (!abierto) {
     return (
-      <button type="button" onClick={() => setAbierto(true)} className={btnPrimaryClass}>
-        + Nuevo movimiento
-      </button>
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setAviso(null);
+            setAbierto(true);
+          }}
+          className={btnPrimaryClass}
+        >
+          + Nuevo movimiento
+        </button>
+        {aviso && (
+          <p role="status" className="mt-2 basis-full rounded-btn border border-forecast/40 bg-forecast/10 px-3 py-2.5 text-[13px] text-ink">
+            {aviso}{" "}
+            <button type="button" onClick={() => setAviso(null)} className="ml-1 underline">
+              Entendido
+            </button>
+          </p>
+        )}
+      </>
     );
   }
 
@@ -50,6 +70,7 @@ export function NuevoMovimiento({
             return;
           }
           setError(null);
+          setAviso("aviso" in r && r.aviso ? r.aviso : null);
           setAbierto(false);
         }}
         cuentas={cuentas}

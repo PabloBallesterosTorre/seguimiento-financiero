@@ -85,6 +85,10 @@ Mientras falten, sus tarjetas muestran la inicial. Si Pablo nos pasa un logo de 
   calcula en la base de datos con el saldo inicial más todos los movimientos, en decimal exacto (sin
   errores de redondeo). Si no se puede, se explica por qué: el saldo que tiene, o qué deuda hay que
   mover antes de cuenta. Reabrir no tiene condiciones.
+> **Actualizado en la segunda entrega (13-12-2026)**: las reglas de cuenta cerrada, los selectores y
+> la importación han cambiado. Lo vigente está en la sección «Segunda entrega» al final. Lo que sigue
+> es lo que se hizo el 11-12-2026.
+
 - **Una cuenta cerrada**:
   - rechaza con error los movimientos nuevos (alta manual, importación y movimientos movidos a ella);
   - rechaza los traspasos nuevos, como origen o como destino;
@@ -247,10 +251,8 @@ apunte como cumplido. Es lo mismo que ya hace la conciliación de previstos. Esp
 
 ## Decisiones pendientes de Pablo (no implementadas)
 
-- **Bancos**: si el logo de un banco propio es obligatorio, y si se puede cambiar al editar. Hoy es
-  opcional y no se cambia al editar.
-- **Selector del movimiento nuevo**: si las cuentas cerradas deben salir o no. Hoy salen, marcadas y
-  con error si se eligen.
+- ~~**Bancos**: logo obligatorio y cambio al editar~~ → resuelto en la segunda entrega.
+- ~~**Selector del movimiento nuevo**~~ → resuelto en la segunda entrega.
 - **Tipos de interés**: tipos variables con fecha, y tramos de saldo.
 - **Propuestas de este informe**: el apunte al llegar el movimiento real y el tratamiento de los
   movimientos grandes.
@@ -260,3 +262,170 @@ apunte como cumplido. Es lo mismo que ya hace la conciliación de previstos. Esp
 - Los errores de reglas de la base de datos (código P0001) se muestran al usuario tal cual; el resto se
   sustituye por un mensaje genérico (`lib/errores.ts`).
 - Pruebas: 471 en verde, `tsc` sin errores y `npm run build` correcto.
+
+---
+
+# Segunda entrega (13-12-2026)
+
+Pablo mandó la v2 actualizada (la v1 no cambia). Esto es lo que se ha hecho con ella.
+
+## Copia de seguridad y cambios en la base de datos real
+
+- **Copia**: antes de tocar nada, la definición de las dos reglas que se sustituyen
+  (`movimientos_cuenta_abierta` y `previstos_cuenta_abierta`) quedó guardada en la tabla
+  `respaldo_glosario_v2_20261213_funciones`.
+- **Migración `0044_glosario_v2_cierre_y_logos.sql`**, primero en desarrollo y luego en la base real.
+  Solo añade reglas y una tabla; no cambia ningún dato.
+- **Comprobación en la base real**, dentro de una transacción deshecha al terminar:
+  - Ahorro Conjunto rechaza movimientos;
+  - cerrar y reabrir queda registrado;
+  - un movimiento anterior al cierre entra; uno posterior da error;
+  - un banco sin logo se rechaza;
+  - el registro no se puede borrar.
+
+## Mejora 1: Bancos
+
+- **Logo obligatorio** en los bancos propios. El formulario no deja crear uno sin logo, y la base de
+  datos tampoco (regla `bancos_logo_obligatorio`). El logo se sube primero y el banco se crea ya con
+  él; si el alta falla, el fichero subido se borra.
+- **Cambiar el logo al editar**. Si no se sube otro, se mantiene el actual, así que nunca queda vacío.
+  El fichero anterior se borra.
+- **Los bancos del catálogo** siguen sin poder editarse (ni nombre ni logo).
+- **Bancos propios sin logo**: no hay ninguno. Hoy no existe ningún banco creado por un usuario, así
+  que no hay nada que listar.
+
+## Mejora 2: cuentas cerradas
+
+- **Registro de cierres y aperturas** (tabla `cuentas_estado_log`):
+  - Cada vez que una cuenta se cierra o se reabre, la base de datos anota la cuenta, la acción, la
+    fecha (hora de España) y quién lo hizo.
+  - Desde la app no se puede editar ni borrar.
+  - Se ve en la ficha de la cuenta, apartado «Historial de estado».
+  - Las cuentas que ya existían no tienen historial: no se inventa.
+- **Fecha de cierre vigente**: la del último cierre mientras la cuenta siga cerrada.
+- **Movimientos en una cuenta cerrada**, en el alta manual y en la importación:
+  - **Fecha posterior al cierre (o sin fecha)**: error, que dice desde cuándo está cerrada y que hay
+    que reabrirla.
+  - **Fecha igual o anterior al cierre**: se guarda con un aviso. El aviso dice que la cuenta está
+    cerrada y qué saldo calculado le queda.
+  - Solo se guarda el movimiento: no se regulariza nada.
+- **Traspasos**, con la misma regla de la fecha en cada una de las dos cuentas:
+  - con una cuenta cerrada y fecha anterior o igual al cierre, el traspaso se guarda con el aviso
+    «situación anómala»;
+  - las cuentas cerradas nunca entran en la recomendación por IBAN ni en el emparejamiento
+    automático, aunque la fecha sea anterior al cierre (ni como la otra cuenta ni como la del
+    movimiento): con ellas el traspaso solo se crea a mano, con «Nuevo traspaso»;
+  - los traspasos ya emparejados no se tocan.
+- **Apuntes**: misma regla, con la fecha de inicio del apunte.
+- **Importación**: entra lo válido, y aparecen dos listas aparte:
+  - «Importadas con aviso»: cuenta cerrada y fecha anterior o igual al cierre;
+  - «No importadas», con su motivo, por ejemplo «cuenta cerrada: reábrela para importarlo».
+
+  Antes de confirmar, la vista previa ya avisa de cuántas filas entrarán con aviso. En el selector de
+  la importación las cuentas cerradas siguen apareciendo con su fecha de cierre, porque un archivo trae
+  muchas fechas y el reparto se hace fila a fila.
+- **Selector del movimiento nuevo y del traspaso nuevo**: una cuenta cerrada solo sale si la fecha
+  elegida es igual o anterior a su cierre, y lleva la marca «cerrada». Se vuelve a comprobar cada vez
+  que cambia la fecha.
+- **Resto de selectores** (deudas, inversiones, activos, apuntes, categorías): las cerradas ya no
+  salen. Sustituye al «(cerrada)» de la primera entrega.
+  - La excepción es la cuenta que ya está elegida en esa ficha, para no perder el dato al editar.
+  - Hoy no hay ninguna en ese caso.
+- **Lista de cuentas**: por defecto muestra las abiertas. El filtro «Cerradas (n)» muestra las otras.
+  Se reabren desde la ficha, y la apertura queda registrada.
+- **Informes**: las cuentas cerradas en informes pasados (hasta su fecha de cierre) van con la fase
+  de informes. Hoy los informes ya cuentan solo las cuentas abiertas.
+
+### Para Pablo: fecha de cierre de Revolut Ahorro Conjunto
+
+Ahorro Conjunto se cerró antes de que existiera el registro, así que **no consta su fecha de cierre**.
+No se ha inventado. Mientras no la confirmes, la cuenta rechaza cualquier movimiento, traspaso o
+apunte, sea de la fecha que sea, como hasta ahora.
+
+Su último movimiento es del 08-12-2026 (el vaciado). Si confirmas que se cerró ese día, se registra
+ese cierre y a partir de ahí se aplica la regla normal.
+
+### Para Pablo: el nombre y el tipo de una cuenta SÍ se pueden cambiar hoy
+
+Lo pediste comprobar antes de bloquear nada, y **no se ha bloqueado nada**.
+
+- **Hoy se puede cambiar**, desde Cuentas → Editar:
+  - el nombre (texto libre);
+  - el tipo (corriente o ahorro);
+  - también el banco, la propiedad (con la regla de que no choque con sus deudas, inversiones o
+    activos), el IBAN y los datos de remuneración.
+- **Si cambias el nombre**, se ve el nuevo en todas partes: los movimientos guardan la cuenta, no su
+  nombre.
+- **Si quieres bloquear el nombre y el tipo**, dímelo y se quitan del formulario de edición y de la
+  base de datos.
+
+## Mejora 3: tipos variables y tramos
+
+Pendiente de que lo confirmes más adelante, como dice la v2. No se ha hecho nada.
+
+## Mejora 5: Metas de compra y reparto en porcentajes (solo revisión, no se ha implementado nada)
+
+1. **¿Existe ya un reparto tipo 50-30-20?** Sí.
+   - **Dónde**: `lib/regla503020.ts`, pintado por `components/Regla503020.tsx` en Inicio y en Informes.
+   - **Apartados y porcentajes**:
+
+     | Nombre | Porcentaje |
+     |---|---|
+     | Necesario | 50 % |
+     | Caprichos | 30 % |
+     | Ahorro | 20 % |
+
+   - **Los porcentajes son fijos** en el código (`REFERENCIA_503020`): no se configuran.
+   - **Cómo se reparte**: cada categoría lleva un **bloque** (campo `bloque`: `ingreso`, `necesario` o
+     `capricho`). Una subcategoría sin bloque hereda el de su madre.
+   - **El ahorro no se marca**: es lo que sobra de los ingresos. Las categorías de inversión cuentan
+     dentro del ahorro.
+   - Lo que no tiene bloque sale como «sin clasificar».
+   - **Tus categorías hoy**:
+
+     | Bloque | Categorías |
+     |---|---|
+     | Sin bloque | 32 |
+     | Necesario | 10 |
+     | Caprichos | 9 |
+     | Ingreso | 5 |
+
+     Además, 1 categoría es de inversión.
+2. **¿Metas, huchas o listas de la compra?**
+   - No existe nada de metas de compra ni listas de la compra.
+   - «Hucha» solo aparece como tipo de cuenta sin IBAN propio (subcuentas de Revolut): es una cuenta
+     normal, sin objetivo ni importe meta.
+   - La antigua tabla `objetivos_ahorro` sigue en el esquema, pero está vacía y ya no se usa.
+3. **Configuración de Perfil**: pestañas General, Objetivo de ahorro, Meses, Claude e Invitaciones.
+   - **General**: email, nombre, moneda base e idioma.
+   - **Objetivo de ahorro**: un único importe mensual, igual para todos los meses. El tuyo es 500 €.
+   - **El interruptor `incluir_inversion_en_ahorro`**: decide si la aportación a inversión del mes
+     cuenta como ahorro. **Lo tienes desactivado**, así que tu ahorro es ingresos − gastos −
+     inversión.
+   - **Dónde se usan los dos**: en Inicio (cumplimiento del objetivo) y en Informes.
+4. **Atributos de la ficha de una cuenta**: son columnas sueltas de la tabla `cuentas`:
+   - `nombre`, `tipo`, `banco_id` y `banco_nombre`, `ambito` (personal o conjunta),
+     `otro_propietario`;
+   - `iban` y `sin_iban`;
+   - `es_remunerada`, `tipo_interes` y `periodicidad_pago_interes`;
+   - `moneda`, `saldo_inicial` y `saldo_actual`, `activa`.
+
+   No hay una tabla genérica de atributos. Un futuro selector «caprichos» en la ficha sería una columna
+   más, como estas.
+5. **¿Las categorías tienen apartado o tipo de gasto?** Sí, el `bloque` del punto 1. Las demás
+   columnas de la categoría no son de apartado:
+   - `no_se_repite`;
+   - el importe fijo con su tipo, su mes y su cuenta;
+   - `es_categoria_inversion`.
+6. **¿Cómo se categorizan hoy los movimientos de inversión importados?**
+   - **Si la fila trae ISIN y participaciones** (extracto de bróker): la importación la guarda como
+     tipo «inversión», **sin categoría**, y además registra la operación en la posición. Hoy tienes 89
+     movimientos así, todos sin categoría.
+   - **Si la fila no trae esos datos**: entra como gasto o ingreso normal y se categoriza como
+     cualquier otro movimiento.
+   - **En el 50-30-20**: si su categoría es de inversión, cuenta como ahorro.
+
+## Comprobaciones
+
+- Pruebas: 481 en verde, entre ellas las nuevas de `lib/cuentasCerradas.test.ts`.
+- `tsc` sin errores y `npm run build` correcto.
