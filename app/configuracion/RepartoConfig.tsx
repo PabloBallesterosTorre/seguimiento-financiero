@@ -236,14 +236,13 @@ function AsignacionCategorias({
   const [hecho, setHecho] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
-  const propuestas = categorias.filter((c) => !esIngreso(c) && (c.apartado_id ?? "") !== (valores[c.id] ?? "")).length;
+  const propuestas = categorias.filter((c) => (c.apartado_id ?? "") !== (valores[c.id] ?? "")).length;
   const nombreApartado = (id: string | null | undefined) => apartados.find((a) => a.id === id)?.nombre ?? null;
 
   async function guardar() {
     setGuardando(true);
     const r = await guardarAsignacion(
       categorias
-        .filter((c) => !esIngreso(c))
         .filter((c) => (c.apartado_id ?? "") !== (valores[c.id] ?? ""))
         .map((c) => ({ categoriaId: c.id, apartadoId: valores[c.id] || null }))
     );
@@ -265,7 +264,8 @@ function AsignacionCategorias({
           Con esto se compara lo real con los porcentajes. Las que no tenían apartado llevan una propuesta (marcada):
           las de inversión van al apartado de inversión; las de «necesario» y «caprichos» de la regla 50/30/20, al
           apartado de gasto cuyo nombre lo recuerde (o al primero de gasto); las de ingreso no llevan apartado porque
-          son la base. Revísala y guárdala: hasta entonces no se aplica nada.
+          normalmente son la base. Cada categoría se netea en el mes: si su neto sale positivo cuenta como ingreso, y si
+          sale negativo, como gasto de su apartado. Revísala y guárdala: hasta entonces no se aplica nada.
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -287,10 +287,7 @@ function AsignacionCategorias({
                     {c.nombre}
                   </td>
                   <td className="py-2">
-                    {esIngreso(c) ? (
-                      <span className="text-[13px] text-ink-tertiary">Ingreso (base del reparto)</span>
-                    ) : (
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                         <select
                           value={valores[c.id] ?? ""}
                           onChange={(e) => setValores((v) => ({ ...v, [c.id]: e.target.value }))}
@@ -305,13 +302,15 @@ function AsignacionCategorias({
                             </option>
                           ))}
                         </select>
+                        {esIngreso(c) && !valores[c.id] && (
+                          <span className="text-[11px] text-ink-tertiary">Ingreso: solo cuenta como gasto si su neto del mes sale negativo</span>
+                        )}
                         {cambiado && (
                           <span className="rounded-full bg-forecast/15 px-2 py-0.5 text-[11px] font-semibold text-ink">
                             {c.apartado_id ? "cambiado" : "propuesta"}
                           </span>
                         )}
                       </div>
-                    )}
                   </td>
                 </tr>
               );

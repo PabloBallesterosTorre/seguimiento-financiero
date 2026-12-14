@@ -580,3 +580,129 @@ Implementada a petición de Pablo («Sí, implementa la mejora 5»).
   - uno de 4 apartados se guarda con su foto en el historial;
   - se crea una meta.
 - Después no quedó nada guardado: 0 apartados, 0 metas y 0 cuentas de caprichos.
+
+# Cuarta entrega (14-12-2026): saldos netos en el reparto
+
+Aplica la decisión de Pablo del glosario v2 actualizado: el reparto se calcula con saldos netos.
+
+## Lo que se ha cambiado
+
+- **Cálculo por categoría**: cada categoría y cada subcategoría se netea dentro del periodo. Neto positivo,
+  ingreso por ese importe; neto negativo, gasto de su apartado. El tipo de la categoría ya no decide.
+- **Previsión al cierre**: lo real y lo pendiente se netean juntos, en un solo periodo. Antes se sumaban dos
+  repartos, cada uno neteado por su lado.
+- **Inversión**: las categorías del apartado de inversión y los movimientos de inversión sin categoría siguen
+  yendo a ese apartado con su signo. Aportar suma y rescatar resta; nunca cuentan como ingreso.
+- **Sin categoría**: un movimiento sin categoría va a «sin apartado» con su signo, porque no se sabe si es
+  ingreso o gasto.
+- **Configuración → Reparto**: las categorías de ingreso ya pueden llevar apartado. Solo se usa los meses en
+  que su neto sale negativo.
+
+## Lo visto en la pantalla de reparto de diciembre: causas
+
+Periodo del 26-11 al 24-12 de 2026, movimientos reales hasta el 14-12.
+
+**1. La base de ingresos de unos 10.940 € no venía de sumar en bruto.**
+- Lo entrado hasta hoy ya era neto: 6.771,20 €.
+  - Paga Extra: 2.348,26 €.
+  - Nómina: 2.169,83 €.
+  - Alquiler: 1.800 €.
+  - Viaje Trabajo: 435 €.
+  - Intereses: 18,11 €.
+  - Los reembolsos de Alimentación (139,77 €) y Ocio (80 €) ya restaban de su gasto.
+- Los unos 4.170 € de más son **dos previstos que se cuentan dos veces**. Ya llegaron de verdad, pero no
+  están vinculados («conciliados») a su movimiento real en este periodo:
+  - **Paga Extra**: previsto semestral de 2.350 €, sin ninguna conciliación.
+  - **Alquiler**: previsto de 1.800 €. Su última conciliación es la del 05-11, que cae en el periodo
+    anterior.
+- La Nómina sí está conciliada (26-11) y no se duplica.
+- Los saldos netos no lo arreglan: se arregla vinculando esos movimientos con su previsto en Previsión, o
+  con la conciliación automática propuesta más abajo.
+
+**2. «Ocio y demás» marcaba 0 €.**
+- No hay ninguna categoría asignada a ese apartado.
+- La propuesta llevó todas las de «caprichos» a «Caprichos», porque su nombre coincide.
+- Ahora tienen apartado todas las categorías salvo las 5 de ingreso: Nómina, Paga Extra, Alquiler Casa
+  Pablo, Viaje Trabajo e Intereses.
+- Si quieres que algunas (Ocio, Restaurantes, Vacaciones…) cuenten en «Ocio y demás», cámbialas en
+  Configuración → Reparto.
+
+**3. La inversión prevista salía a unos 750 €.** Es la misma duplicación que en el punto 1.
+- Lo ejecutado hasta hoy son 254,20 €: dos semanas de 125 € más 4,20 € de saveback.
+- La previsión añade las aportaciones semanales del mes entero (unos 500 €).
+- Las ejecuciones del bróker no están conciliadas con los tres previstos de Vanguard, así que esas dos
+  semanas cuentan dos veces.
+
+## Aportación a la cuenta común (datos reales; no se ha recategorizado nada)
+
+**Sí se usan subcategorías:** la nota de la v2 decía que no, pero «Pablo» y «Marta» son subcategorías de
+«Aportación comun».
+
+**Cómo se registra cada aportación:**
+- En la cuenta Personal, como gasto en «Aportación comun › Pablo».
+- En la cuenta Comun, como ingreso en la misma subcategoría.
+- No están registradas como traspaso.
+
+**Efecto en cada vista:**
+- En la vista total, los dos lados se anulan.
+- En la personal, cuentan como gasto de Necesario.
+- En la conjunta, como ingreso.
+
+**Lo aportado por Pablo desde Personal:**
+
+| Mes | Aportación |
+|---|---|
+| Agosto | −631,75 € |
+| Septiembre | −2.270 € |
+| Octubre | −765 € |
+| Noviembre | −919 € |
+
+En noviembre, −419 € van en «Aportación comun › Pablo» y −500 € en la madre «Aportación comun». **Esos 500 €
+no tienen ingreso equivalente en Comun en noviembre**: hay que comprobar dónde está su otra mitad.
+
+**Marta aporta en Comun** con «Aportación comun › Marta»:
+
+| Mes | Aportación de Marta |
+|---|---|
+| Agosto | 900 € |
+| Septiembre | 2.100 € |
+| Octubre | 550 € − 115 € |
+| Noviembre | 150 € |
+
+Además, en julio hay un ingreso de 106 € en «Aportación comun» en la cuenta Personal.
+
+## ¿Se puede quitar el tipo ingreso de la categoría?
+
+**No hay una columna «tipo» en las categorías.** El único rastro es el valor «ingreso» del campo `bloque`
+(ingreso, necesario, capricho).
+
+**Dónde se usa hoy:**
+1. **La regla 50/30/20 antigua** (`lib/regla503020.ts`): solo se ve si no hay reparto configurado. Tú ya
+   lo tienes, así que en tu caso no se ve.
+2. **La propuesta de apartado**: una categoría de ingreso no recibe propuesta, y las de «necesario» y
+   «capricho» se proponen al apartado de gasto con ese nombre.
+3. **La pantalla de Reparto**: solo para la nota «Ingreso: solo cuenta como gasto si su neto del mes sale
+   negativo».
+4. **El formulario y la lista de categorías.**
+
+**Qué no lo usa:** la previsión, el reparto por apartados, Inicio (con reparto) ni Informes (con reparto).
+
+**Conclusión:** se puede quitar sin romper los cálculos actuales.
+- Haría falta decidir qué pasa con la regla 50/30/20 para quien no configure reparto, o quitarla también.
+- La propuesta de apartado pasaría a basarse solo en «necesario» y «capricho».
+- **No se ha quitado nada:** queda a tu decisión.
+
+## Propuesta: conciliación automática de previstos (pendiente de Pablo)
+
+**El problema:** los puntos 1 y 3 vienen de previstos que no se marcan como cumplidos cuando llega el
+movimiento real. Hoy eso solo se hace a mano en Previsión.
+
+**La propuesta:** dar por cumplida una ocurrencia de un previsto cuando en el mismo periodo haya un
+movimiento real con:
+- la misma cuenta;
+- la misma categoría (o una hija);
+- el mismo signo.
+
+Para las aportaciones del bróker (sin categoría), se usaría el mismo importe en la misma cuenta.
+
+**No se ha implementado:** cambia cómo cuenta la previsión en toda la app.

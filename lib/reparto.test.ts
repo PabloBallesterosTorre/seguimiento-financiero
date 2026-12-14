@@ -9,7 +9,6 @@ import {
   repartirPorApartados,
   repartoVigente,
   resolverApartados,
-  esCategoriaIngreso,
   traspasadoACaprichos,
   validarApartados,
   REPARTO_POR_DEFECTO,
@@ -104,7 +103,6 @@ describe("repartirPorApartados", () => {
     ],
     ap,
     resolverApartados(categorias),
-    esCategoriaIngreso(categorias),
     new Set(["cap1", "cap2"])
   );
   it("cada cosa a su apartado", () => {
@@ -118,6 +116,31 @@ describe("repartirPorApartados", () => {
   it("el ahorro es lo que queda", () => {
     expect(r.ahorro).toBe(2000 - 750 - 100 - 270 - 300 - 40);
     expect(r.porApartado.aho).toBe(r.ahorro);
+  });
+  it("saldos netos: el signo del neto decide, no el tipo de la categoría", () => {
+    const n = repartirPorApartados(
+      [
+        { categoria_id: "nomina", importe: 2000, tipo: "ingreso" },
+        // Alimentación: 190 de gasto y 140 de reembolso → gasto de 50
+        { categoria_id: "super", importe: -190, tipo: "gasto" },
+        { categoria_id: "super", importe: 140, tipo: "ingreso" },
+        // Dietas en una categoría de gasto: neto positivo → ingreso
+        { categoria_id: "cenas", importe: -20, tipo: "gasto" },
+        { categoria_id: "cenas", importe: 80, tipo: "ingreso" },
+        // Subcategoría: se netea por separado de su madre
+        { categoria_id: "ocio", importe: 30, tipo: "ingreso" },
+        { categoria_id: "cine", importe: -100, tipo: "gasto" },
+        // Saveback en una categoría del apartado de inversión: resta de la inversión
+        { categoria_id: "fondo", importe: -125, tipo: "gasto" },
+        { categoria_id: "fondo", importe: 4.2, tipo: "ingreso" },
+      ],
+      ap,
+      resolverApartados(categorias)
+    );
+    expect(n.ingresos).toBe(2000 + 60 + 30);
+    expect(n.porApartado.nec).toBe(50);
+    expect(n.porApartado.cap).toBe(100);
+    expect(n.porApartado.inv).toBeCloseTo(120.8);
   });
 });
 

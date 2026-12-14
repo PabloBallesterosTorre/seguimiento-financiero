@@ -147,20 +147,25 @@ export type RepartoApartados = {
 };
 
 // Reparte los movimientos de un periodo entre los apartados.
+//   - Saldos netos (glosario v2, decisión de Pablo del 14-12-2026): cada categoría y cada
+//     subcategoría se netea dentro del periodo. Si su neto es positivo cuenta como ingreso
+//     por ese importe; si es negativo, como gasto de su apartado. Así un reembolso resta del
+//     gasto de su categoría (Alimentación: 190 € de gasto y 140 € de reembolso es un gasto de
+//     50 €) y unas dietas con neto positivo son ingreso, sin mirar el tipo de la categoría.
+//     El periodo es el que se pase: hasta hoy, o hasta hoy más lo pendiente para el cierre.
 //   - Traspasos: solo cuentan los de las cuentas de caprichos, para el apartado de metas.
 //     Sumando todas sus patas en esas cuentas, un traspaso entre dos cuentas de caprichos
 //     se anula solo, uno que entra suma y uno que sale resta.
 //   - Lo demás que pasa dentro de una cuenta de caprichos (la compra de una meta, sus
 //     intereses…) no cuenta: es dinero que ya se repartió al traspasarlo.
-//   - Movimientos de inversión sin categoría (importados del bróker): al apartado de
-//     inversión. Aportación (sale dinero) suma; rescate (entra) resta.
-//   - Categorías: ingresos a la base; el resto al apartado de su categoría. Todo se netea
-//     dentro de su apartado (una devolución resta del gasto).
+//   - Inversión: los movimientos de inversión sin categoría (importados del bróker) y los de
+//     categorías asignadas al apartado de inversión van a ese apartado con su signo: la
+//     aportación (sale dinero) suma y el rescate (entra) resta. No se netean como ingreso.
+//   - Sin categoría: «sin apartado», con su signo (no se sabe si es ingreso o gasto).
 export function repartirPorApartados(
   apuntes: ApunteApartado[],
   apartados: (Apartado & { id: string })[],
   apartadoDe: (categoriaId: string | null) => string | null,
-  esIngreso: (categoriaId: string | null) => boolean,
   cuentasCaprichos: ReadonlySet<string> = new Set(),
   ingresosExtra = 0
 ): RepartoApartados {
@@ -170,6 +175,7 @@ export function repartirPorApartados(
   const ahorro = apartados.find((a) => a.tipo === "ahorro");
   let ingresos = ingresosExtra;
   let sinApartado = 0;
+  const netoPorCategoria = new Map<string, number>();
 
   for (const a of apuntes) {
     const importe = Number(a.importe);
@@ -179,18 +185,27 @@ export function repartirPorApartados(
       continue;
     }
     if (enCaprichos) continue;
-    if (a.tipo === "inversion" && !a.categoria_id) {
-      if (inversion) porApartado[inversion.id] -= importe;
+    if (!a.categoria_id) {
+      if (a.tipo === "inversion" && inversion) porApartado[inversion.id] -= importe;
       else sinApartado -= importe;
       continue;
     }
-    if (esIngreso(a.categoria_id)) {
-      ingresos += importe;
+    const id = apartadoDe(a.categoria_id);
+    if (inversion && id === inversion.id) {
+      porApartado[inversion.id] -= importe;
       continue;
     }
-    const id = apartadoDe(a.categoria_id);
-    if (id && id in porApartado) porApartado[id] -= importe;
-    else sinApartado -= importe;
+    netoPorCategoria.set(a.categoria_id, (netoPorCategoria.get(a.categoria_id) ?? 0) + importe);
+  }
+
+  for (const [categoriaId, neto] of netoPorCategoria) {
+    if (neto > 0) {
+      ingresos += neto;
+      continue;
+    }
+    const id = apartadoDe(categoriaId);
+    if (id && id in porApartado) porApartado[id] -= neto;
+    else sinApartado -= neto;
   }
 
   const repartido = Object.entries(porApartado)
