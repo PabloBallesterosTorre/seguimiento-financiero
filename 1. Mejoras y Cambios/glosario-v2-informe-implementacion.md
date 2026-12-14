@@ -893,3 +893,70 @@ La Configuración sí está en el menú: al final del menú lateral, separada de
   Previsión usa el cálculo de la mejora 4: medias del histórico, deudas, intereses e inversiones.
 - **Su vista hacia atrás** (meses pasados reconstruidos) no se ha llevado a Previsión. Esa evolución ya se
   ve en Informes y en la Home.
+
+## Séptima entrega (glosario v2 del 15-12-2026)
+
+### Asignación de apartados revisada por Pablo (aplicada en producción)
+
+Copia de seguridad: tabla `respaldo_categorias_apartados_20261215`, con el apartado y la marca «no se repite»
+de las 56 categorías antes del cambio.
+
+**Cambios:**
+- **Transporte**: de Caprichos a **Necesario**.
+- De Caprichos a **Ocio y demás**: Ocio, Tabaco, Deporte, Regalos, Suscripciones y Compras (las compras sin
+  subcategoría).
+- **Compras > Peluquería** (antes Necesario) y **Compras > Tintorería** (antes Caprichos) ahora heredan **Ocio y
+  demás** de Compras.
+- **Impuestos > IVA**: sin apartado y marcada como «no se repite». La app no permite que una subcategoría quede
+  sin apartado si su madre tiene uno. Por eso se quitó el apartado de Impuestos y se puso **Necesario**
+  directamente en IBI y Basuras, que quedan como estaban.
+
+**Cómo queda:**
+
+| Apartado | Categorías |
+|---|---|
+| Necesario | Vivienda (todas sus subcategorías), Aportación común, Seguros, Moto, Compras > Alimentación, Salud y Hogar, Transporte, IBI, Basuras |
+| Ocio y demás | Ocio, Tabaco, Deporte, Regalos, Suscripciones (también IA, Hostinger y Microsoft), Compras > Ropa, Peluquería, Tintorería, Colonias y las compras sin subcategoría |
+| Caprichos | Vacaciones (con Vuelos y Entradas) y **Efectivo** (ver abajo) |
+| Inversión | Aportación inversión |
+| Sin apartado | Nómina (con Paga Extra), Alquiler Casa Pablo, Viaje Trabajo, Intereses, IVA |
+
+**Lo que no encaja en la lista de Pablo** (para que lo revise; no se ha cambiado):
+- **Efectivo** sigue en **Caprichos**, como estaba: la lista no le pone apartado. Sus movimientos:
+
+  | Fecha | Importe | Descripción | Cuenta |
+  |---|---:|---|---|
+  | 29-08-2024 | −5.000,00 | (sin descripción legible) | Trade Republic |
+  | 22-06-2026 | −500,00 | Cajero automático | Ibercaja |
+  | 25-06-2026 | +500,00 | Transferencia de Marta | Trade Republic |
+  | 30-07-2026 | −500,00 | Cajero automático | Ibercaja |
+  | 23-09-2026 | +500,00 | Transferencia de Marta | Trade Republic |
+
+  - Ninguno se ha convertido en traspaso. Pablo decide cuáles son ingresos en efectivo y cuáles retiradas.
+  - Las dos entradas de 500 € son **transferencias de Marta, no ingresos en efectivo**. Pablo debe decir
+    qué son.
+- **Compras > Colonias** no sale en la lista: hereda Ocio y demás de Compras.
+
+**IVA:**
+- Sus movimientos antiguos no se han tocado por esta entrega. Son 4: −378,00 el 25-07, dos de −378,00 el
+  08-10 y −8,51 el 12-11.
+- El 14-12 Pablo pidió por chat marcar esos 4 movimientos como «no se repite», y ya estaban así.
+- Sigue pendiente de Pablo si el histórico de IVA se excluye también de los cálculos del pasado. Por
+  defecto, no se toca.
+
+**Paga extra como subcategoría de Nómina (nota de Claude, por confirmar):** no hace falta cambiar nada. La
+previsión ya cuenta los movimientos por subcategoría, así que la paga extra se repite tal cual en su mes y
+no se mezcla con la nómina.
+
+### Datos marcados como «no se repite» a petición de Pablo (14-12-2026)
+
+Pablo lo pidió por chat:
+- **21 movimientos del viaje a Perú.** Copia de seguridad: `respaldo_repeticion_peru_20261214`.
+- **Otros 9:**
+  - el pago de vivienda de 1.800 € del 06-07;
+  - los 4 pagos de IVA;
+  - el vuelo de Iberia del 14-09 con sus dos traspasos de 570 €;
+  - el Pullman Lima.
+
+  Copia de seguridad: `respaldo_repeticion_puntuales_20261214`.
+- No se han tocado el gimnasio (UPGYMS IBERIA) ni la cuota de Iberia Cards.
