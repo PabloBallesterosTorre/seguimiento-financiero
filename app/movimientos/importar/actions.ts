@@ -168,7 +168,6 @@ export async function importarMovimientos(cuenta_id: string, filasArchivo: FilaI
   if (resultado.operaciones > 0) {
     revalidatePath("/inversiones");
     revalidatePath("/informes");
-    revalidatePath("/planificador");
   }
 
   return {

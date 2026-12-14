@@ -12,7 +12,7 @@ import { aplicarTema, guardarMenuPlegado, leerTema, menuPlegado, type Tema } fro
 //   Patrimonio  ¿cuánto tengo?      Futuro       ¿qué va a pasar?
 //   Informes    ¿en qué se me va?
 //
-// Previsión, Planificador e Informes competían entre sí —las tres enseñan dinero a lo
+// Previsión (antes también el Planificador, ya unificado con ella) e Informes competían —enseñan dinero a lo
 // largo del tiempo— y desde ninguna se entendía en qué se diferenciaban. Agrupadas, la
 // diferencia la da la sección: Futuro proyecta, Informes mira atrás.
 //
@@ -145,11 +145,10 @@ const secciones: Seccion[] = [
   {
     href: "/prevision",
     label: "Futuro",
-    rutas: ["/prevision", "/planificador", "/metas"],
+    rutas: ["/prevision", "/metas"],
     icono: ICONOS.futuro,
     hijos: [
       { href: "/prevision", label: "Previsión" },
-      { href: "/planificador", label: "Planificador" },
       { href: "/metas", label: "Metas de compra" },
     ],
   },

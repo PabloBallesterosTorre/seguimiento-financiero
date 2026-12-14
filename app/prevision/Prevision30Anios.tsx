@@ -5,7 +5,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { COLOR } from "@/lib/coloresGraficos";
 import { formatMoneda, formatMonedaTabla } from "@/lib/formato";
 import type { Vista } from "@/lib/proyeccion";
-import type { AnioProyeccion } from "@/lib/proyeccionAnual";
+import type { AnioProyeccion, CifrasHoy } from "@/lib/proyeccionAnual";
 
 const VISTAS: { valor: Vista; etiqueta: string }[] = [
   { valor: "personal", etiqueta: "Personal" },
@@ -24,10 +24,13 @@ function nombreMes(clave: string) {
 // lib/proyeccion (mejora 4); esta pantalla solo los enseña.
 export function Prevision30Anios({
   datos,
+  hoy,
   moneda,
   avisos,
 }: {
   datos: Record<Vista, AnioProyeccion[]>;
+  // La foto de hoy (lo que antes enseñaba el Planificador arriba), en las mismas vistas.
+  hoy: Record<Vista, CifrasHoy>;
   moneda: string;
   avisos: string[];
 }) {
@@ -39,7 +42,8 @@ export function Prevision30Anios({
   const patrimonio = (f: { patrimonioConDeuda: number; patrimonioSinDeuda: number }) =>
     conDeuda ? f.patrimonioConDeuda : f.patrimonioSinDeuda;
 
-  const puntos = anios.map((a) => ({
+  const foto = hoy[vista];
+  const puntos = [{ etiqueta: "Hoy", ...foto }, ...anios].map((a) => ({
     anio: a.etiqueta,
     liquidez: Math.round(a.liquidez),
     inversion: Math.round(a.inversion),
@@ -58,8 +62,11 @@ export function Prevision30Anios({
   const boton = (activo: boolean) =>
     `rounded-full px-3 py-1 text-[13px] font-semibold ${activo ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"}`;
 
-  const celdas = (f: AnioProyeccion | AnioProyeccion["meses"][number]) => (
+  const celdas = (f: CifrasHoy & { flujoNeto?: number }) => (
     <>
+      <td className={`px-4 py-2.5 text-right tabular-nums ${f.flujoNeto === undefined ? "text-ink-tertiary" : f.flujoNeto < 0 ? "text-danger" : "text-success"}`}>
+        {f.flujoNeto === undefined ? "—" : `${f.flujoNeto > 0 ? "+" : f.flujoNeto < 0 ? "−" : ""}${formatEUR(Math.abs(f.flujoNeto))}`}
+      </td>
       <td className="px-4 py-2.5 text-right tabular-nums text-ink-secondary">{formatEUR(f.liquidez)}</td>
       <td className="px-4 py-2.5 text-right tabular-nums text-ink-secondary">{formatEUR(f.inversion)}</td>
       {conDeuda && <td className="px-4 py-2.5 text-right tabular-nums text-ink-secondary">{formatEUR(f.deuda)}</td>}
@@ -72,7 +79,7 @@ export function Prevision30Anios({
   return (
     <section className="space-y-4 rounded-card border border-border bg-surface p-[22px] shadow-card sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-sora text-base font-semibold text-ink">Previsión a 30 años</h2>
+        <h2 className="font-sora text-base font-semibold text-ink">Patrimonio a 30 años</h2>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex rounded-full bg-chip p-0.5">
             {VISTAS.map((v) => (
@@ -96,6 +103,20 @@ export function Prevision30Anios({
         Saldos previstos al cierre de cada año. {conDeuda ? "El patrimonio descuenta la deuda." : "El patrimonio no descuenta la deuda."}{" "}
         Pulsa un año para ver sus meses.
       </p>
+
+      <details className="max-w-3xl">
+        <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent hover:underline">
+          Cómo se calcula
+        </summary>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">
+          Parte de los saldos de hoy. Cada categoría se repite con su historia: si tiene 4 movimientos
+          o menos al año, se repiten tal cual (mismo mes e importe); si tiene más, se usa su media. Se
+          suman las cuotas de las deudas según su plan de amortización, los intereses de las cuentas
+          remuneradas, los apuntes futuros y, en las inversiones, su aportación recurrente y su
+          rentabilidad esperada. Los activos se quedan en su valor de hoy. «Ingresos − gastos» no
+          resta lo que aportas a inversión, porque ese dinero sigue siendo tuyo.
+        </p>
+      </details>
 
       {avisos.length > 0 && (
         <ul className="space-y-1 rounded-btn border border-warning/40 bg-warning/10 px-4 py-2.5 text-[12px] text-ink-secondary">
@@ -133,6 +154,7 @@ export function Prevision30Anios({
           <thead>
             <tr className="border-b border-border text-xs text-ink-tertiary">
               <th className="px-4 py-2.5 text-left font-semibold">Año</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Ingresos − gastos</th>
               <th className="px-4 py-2.5 text-right font-semibold">Líquido</th>
               <th className="px-4 py-2.5 text-right font-semibold">Inversión</th>
               {conDeuda && <th className="px-4 py-2.5 text-right font-semibold">Deuda</th>}
@@ -140,6 +162,12 @@ export function Prevision30Anios({
             </tr>
           </thead>
           <tbody>
+            <tr className="border-t border-border bg-success/5">
+              <td className="px-4 py-2.5 font-semibold text-ink">
+                Hoy <span className="ml-1 rounded-full bg-success/12 px-2 py-0.5 text-[10px] font-bold text-success">Real</span>
+              </td>
+              {celdas(foto)}
+            </tr>
             {anios.map((a) => (
               <Fragment key={a.etiqueta}>
                 <tr className="cursor-pointer border-t border-border hover:bg-chip/50" onClick={() => alternar(a.etiqueta)}>

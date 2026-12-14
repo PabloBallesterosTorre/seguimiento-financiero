@@ -877,3 +877,19 @@ lectura) y la lista de cuentas de caprichos, que se marcan en el detalle de cada
 - los inmuebles dentro de Activos.
 
 La Configuración sí está en el menú: al final del menú lateral, separada de las demás entradas.
+
+### Mejora 6: Previsión y Planificador unificados (decisión de Pablo, 14-12-2026: "Unificarlas")
+
+- **Queda una sola pantalla, Previsión**, con dos partes:
+  1. **Patrimonio a 30 años**: líquido, inversión, deuda y patrimonio, más la columna «Ingresos − gastos».
+     - La primera fila es **Hoy** (real), que antes estaba arriba en el Planificador.
+     - Los años se despliegan a meses; con o sin deuda; vista personal, conjunta o total.
+     - «Cómo se calcula» explica las reglas.
+  2. **Flujo de caja de los próximos meses**: lo que ya había en Previsión (previstos y conciliación), sin
+     cambios.
+- **El Planificador desaparece del menú.** Su dirección lleva a Previsión, para que los enlaces antiguos
+  sigan funcionando. El enlace de Informes apunta ahora a Previsión.
+- **Su proyección usaba el cálculo antiguo** (previstos dados de alta a mano, a 5, 10 o 20 años). La de
+  Previsión usa el cálculo de la mejora 4: medias del histórico, deudas, intereses e inversiones.
+- **Su vista hacia atrás** (meses pasados reconstruidos) no se ha llevado a Previsión. Esa evolución ya se
+  ve en Informes y en la Home.

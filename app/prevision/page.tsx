@@ -26,7 +26,7 @@ import { filtrarMovimientosPorCuentasSeleccionadas, resolverCuentasSeleccionadas
 import { SelectorCuentas } from "@/components/SelectorCuentas";
 import { proyectar, type Vista } from "@/lib/proyeccion";
 import { leerDatosProyeccion } from "@/lib/proyeccionDatos";
-import { agruparPorAnios, type AnioProyeccion } from "@/lib/proyeccionAnual";
+import { agruparPorAnios, cifrasDeHoy, type AnioProyeccion } from "@/lib/proyeccionAnual";
 import { Prevision30Anios } from "./Prevision30Anios";
 
 const HORIZONTES = [3, 6, 12];
@@ -238,7 +238,8 @@ export default async function PrevisionPage({
     cuentasSeleccionadas.size === idsCuentasActivas.length ? "" : `&cuentas=${Array.from(cuentasSeleccionadas).join(",")}`;
 
   // Glosario v2, mejora 6: la previsión a 30 años de la mejora 4, en sus tres vistas.
-  const proyeccion = proyectar(await leerDatosProyeccion(supabase, hoyDate.toISOString().slice(0, 10)));
+  const datosProyeccion = await leerDatosProyeccion(supabase, hoyDate.toISOString().slice(0, 10));
+  const proyeccion = proyectar(datosProyeccion);
   const proyeccionPorVista = Object.fromEntries(
     (["personal", "conjunto", "total"] as const).map((v) => [v, agruparPorAnios(proyeccion.meses, v)])
   ) as Record<Vista, AnioProyeccion[]>;
@@ -248,7 +249,7 @@ export default async function PrevisionPage({
       <Nav />
       <main className="mx-auto max-w-7xl space-y-5 px-5 py-8 sm:px-10">
         <div className="flex items-center justify-between">
-          <h1 className="font-sora text-[26px] font-bold text-ink">Previsión de flujo de caja</h1>
+          <h1 className="font-sora text-[26px] font-bold text-ink">Previsión</h1>
           <div className="flex items-center gap-4">
             <Link href="/prevision/diagnostico" className="text-[13px] font-semibold text-accent hover:underline">
               Diagnóstico →
@@ -259,7 +260,7 @@ export default async function PrevisionPage({
           </div>
         </div>
 
-        <Prevision30Anios datos={proyeccionPorVista} moneda={config?.moneda_base ?? "EUR"} avisos={proyeccion.avisos} />
+        <Prevision30Anios datos={proyeccionPorVista} hoy={cifrasDeHoy(datosProyeccion)} moneda={config?.moneda_base ?? "EUR"} avisos={proyeccion.avisos} />
 
         <h2 className="pt-2 font-sora text-[18px] font-bold text-ink">Flujo de caja de los próximos meses</h2>
 
