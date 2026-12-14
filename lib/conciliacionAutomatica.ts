@@ -13,7 +13,10 @@
 //
 // Cuándo un movimiento real cumple una ocurrencia de un previsto:
 //   - Mismo periodo (el mes financiero, el mismo que usa el resto de la previsión).
-//   - Misma cuenta, si el previsto tiene cuenta.
+//   - La cuenta del previsto se prefiere, pero no se exige: si el pago sale de otra cuenta
+//     (la hipoteca de Marta del 11-12, pagada desde Trade Republic y no desde la cuenta del
+//     previsto), cumple igual. Solo se exige la misma cuenta a las ejecuciones del bróker sin
+//     categoría, que no tienen otra cosa que las ate al previsto.
 //   - El mismo criterio que ya se usaba para proponer la vinculación al importar
 //     (previstosCoincidentes): mismo tipo, la misma categoría o una hija suya, e importe
 //     parecido (±30 %, mínimo 20 €, o dentro de su horquilla si la tiene).
@@ -115,9 +118,17 @@ export function conciliacionesAutomaticas(
     // Entre los que encajan igual, el que tiene más ocurrencias libres ese mes: así dos
     // aportaciones semanales del mismo importe (Vanguard U.S. 500 y FTSE, 50 € cada una) se
     // reparten las ejecuciones en vez de quedarse una con todas.
-    const validos = candidatos.filter((p) => mismaCuenta(p) && libres(p, mes) > 0);
-    const exactos = validos.filter((p) => p.categoria_id === m.categoria_id);
-    const grupo = exactos.length > 0 ? exactos : validos;
+    // Preferencia: misma cuenta y misma categoría; misma cuenta; misma categoría; el resto.
+    const conCategoria = !!m.categoria_id;
+    const validos = candidatos.filter((p) => (conCategoria || mismaCuenta(p)) && libres(p, mes) > 0);
+    const exacta = (p: MovimientoPrevisto) => p.categoria_id === m.categoria_id;
+    const grupo =
+      [
+        validos.filter((p) => mismaCuenta(p) && exacta(p)),
+        validos.filter(mismaCuenta),
+        validos.filter(exacta),
+        validos,
+      ].find((g) => g.length > 0) ?? [];
     const elegido = grupo.reduce<MovimientoPrevisto | undefined>(
       (mejor, p) => (!mejor || libres(p, mes) > libres(mejor, mes) ? p : mejor),
       undefined
