@@ -44,6 +44,8 @@ function SelectorVista({ vista }: { vista: "lista" | "calendario" }) {
 import { NuevoMovimiento } from "./NuevoMovimiento";
 import { NuevoTraspaso } from "./NuevoTraspaso";
 import { MovimientosTabla, type MovimientoFila } from "./MovimientosTabla";
+import { FiltrosMovimientos } from "./FiltrosMovimientos";
+import { aplicarFiltrosMovimientos, leerFiltrosMovimientos } from "@/lib/filtrosMovimientos";
 import { ordenarCategoriasJerarquia } from "@/lib/categorias";
 import { sugerirCategoria, type ReglaCategorizacion } from "@/lib/categorizacion";
 import { obtenerConfiguracion } from "@/lib/configuracion";
@@ -72,9 +74,19 @@ const SELECT_MOVIMIENTO = "*, cuentas!cuenta_id(nombre, banco_nombre), categoria
 export default async function MovimientosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string; mes?: string; limite?: string }>;
+  searchParams: Promise<{
+    vista?: string;
+    mes?: string;
+    limite?: string;
+    cuenta?: string;
+    categoria?: string;
+    desde?: string;
+    hasta?: string;
+    tipo?: string;
+  }>;
 }) {
-  const { vista: vistaParam, mes: mesParam, limite: limiteParam } = await searchParams;
+  const parametros = await searchParams;
+  const { vista: vistaParam, mes: mesParam, limite: limiteParam } = parametros;
   // "Ver más": la lista carga los 200 más recientes y cada pulsación añade otros 200.
   const PASO = 200;
   const limiteNum = Number(limiteParam);
@@ -105,6 +117,24 @@ export default async function MovimientosPage({
     data: { user },
   } = await supabase.auth.getUser();
 
+  // ---- Filtros (glosario v2, mejora 6): cuenta, categoría (con sus subcategorías), fechas
+  // y tipo. Se aplican en la base de datos, así que "Ver más" y los totales van sobre lo
+  // filtrado.
+  const filtros = leerFiltrosMovimientos(parametros);
+  let idsCategoriaFiltro: string[] | null = null;
+  if (filtros.categoria) {
+    const { data: cats } = await supabase.from("categorias").select("id, categoria_padre_id");
+    idsCategoriaFiltro = [
+      filtros.categoria,
+      ...(cats ?? []).filter((c) => c.categoria_padre_id === filtros.categoria).map((c) => c.id as string),
+    ];
+  }
+  const filtrar = <T,>(consulta: T): T => aplicarFiltrosMovimientos(consulta, filtros, idsCategoriaFiltro);
+  const hayFiltros = Object.values(filtros).some(Boolean);
+  const consultaFiltros = new URLSearchParams(
+    Object.entries(filtros).filter((e): e is [string, string] => Boolean(e[1]))
+  ).toString();
+
   const [
     { data: movimientos, count: totalMovimientos },
     { data: pendientes },
@@ -118,9 +148,7 @@ export default async function MovimientosPage({
     ordenCategorizados,
     { data: inmuebles },
   ] = await Promise.all([
-    supabase
-      .from("movimientos")
-      .select(SELECT_MOVIMIENTO, { count: "exact" })
+    filtrar(supabase.from("movimientos").select(SELECT_MOVIMIENTO, { count: "exact" }))
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -129,9 +157,7 @@ export default async function MovimientosPage({
     // de trabajo de esta pantalla, y con el límite quedaban escondidos justo los que más
     // falta hacía repasar. El 2026-09-21 había 110 sin categorizar y la pantalla mostraba
     // CERO, porque todos eran anteriores al movimiento nº 200 (25/08).
-    supabase
-      .from("movimientos")
-      .select(SELECT_MOVIMIENTO)
+    filtrar(supabase.from("movimientos").select(SELECT_MOVIMIENTO))
       .is("categoria_id", null)
       // Glosario: solo los gastos e ingresos se categorizan. Los traspasos y los movimientos
       // de inversión no aparecen nunca como pendientes.
@@ -169,9 +195,7 @@ export default async function MovimientosPage({
   // Supabase devuelve como mucho 1.000 filas por consulta: más allá se pide por tandas.
   const masAntiguos: unknown[] = [];
   for (let desde = 1000; desde < limite && desde < (totalMovimientos ?? 0); desde += 1000) {
-    const { data: tanda } = await supabase
-      .from("movimientos")
-      .select(SELECT_MOVIMIENTO)
+    const { data: tanda } = await filtrar(supabase.from("movimientos").select(SELECT_MOVIMIENTO))
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -335,6 +359,13 @@ export default async function MovimientosPage({
           </p>
         )}
 
+        <FiltrosMovimientos
+          filtros={filtros}
+          hayFiltros={hayFiltros}
+          cuentas={cuentas.map((c) => ({ id: c.id, label: `${c.banco_nombre ? `${c.banco_nombre} — ` : ""}${c.nombre}${c.activa ? "" : " (cerrada)"}` }))}
+          categorias={(categorias ?? []).filter((c) => !c.categoria_padre_id).map((c) => ({ id: c.id, label: c.nombre }))}
+        />
+
         <>
             {filasSinCategorizar.length > 0 && (
               <div className="overflow-hidden rounded-card border border-forecast/30 bg-surface shadow-card">
@@ -372,7 +403,7 @@ export default async function MovimientosPage({
                     {recientes.length > 0 && ` (desde el ${recientes[recientes.length - 1].fecha.split("-").reverse().join("/")})`}
                   </span>
                   <Link
-                    href={`/movimientos?limite=${limite + PASO}`}
+                    href={`/movimientos?limite=${limite + PASO}${consultaFiltros ? `&${consultaFiltros}` : ""}`}
                     scroll={false}
                     className="rounded-btn border border-border-strong bg-surface px-4 py-2 font-semibold text-ink-secondary hover:bg-chip"
                   >

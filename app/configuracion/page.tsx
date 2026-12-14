@@ -83,6 +83,8 @@ export default async function ConfiguracionPage({
           claves={claves}
           crearClave={crearClave}
           revocarClave={revocarClave}
+          inicioMedia={config?.inicio_media ?? null}
+          cuentasCaprichos={reparto.cuentasCaprichos}
         />
       </main>
     </>

@@ -24,6 +24,10 @@ import { mesDe, inicioMesFinanciero, finMesFinanciero } from "@/lib/mesFinancier
 import { formatMoneda } from "@/lib/formato";
 import { filtrarMovimientosPorCuentasSeleccionadas, resolverCuentasSeleccionadas } from "@/lib/informes";
 import { SelectorCuentas } from "@/components/SelectorCuentas";
+import { proyectar, type Vista } from "@/lib/proyeccion";
+import { leerDatosProyeccion } from "@/lib/proyeccionDatos";
+import { agruparPorAnios, type AnioProyeccion } from "@/lib/proyeccionAnual";
+import { Prevision30Anios } from "./Prevision30Anios";
 
 const HORIZONTES = [3, 6, 12];
 
@@ -233,6 +237,12 @@ export default async function PrevisionPage({
   const cuentasQS =
     cuentasSeleccionadas.size === idsCuentasActivas.length ? "" : `&cuentas=${Array.from(cuentasSeleccionadas).join(",")}`;
 
+  // Glosario v2, mejora 6: la previsión a 30 años de la mejora 4, en sus tres vistas.
+  const proyeccion = proyectar(await leerDatosProyeccion(supabase, hoyDate.toISOString().slice(0, 10)));
+  const proyeccionPorVista = Object.fromEntries(
+    (["personal", "conjunto", "total"] as const).map((v) => [v, agruparPorAnios(proyeccion.meses, v)])
+  ) as Record<Vista, AnioProyeccion[]>;
+
   return (
     <>
       <Nav />
@@ -248,6 +258,10 @@ export default async function PrevisionPage({
             </Link>
           </div>
         </div>
+
+        <Prevision30Anios datos={proyeccionPorVista} moneda={config?.moneda_base ?? "EUR"} avisos={proyeccion.avisos} />
+
+        <h2 className="pt-2 font-sora text-[18px] font-bold text-ink">Flujo de caja de los próximos meses</h2>
 
         <SelectorCuentas
           cuentas={(cuentas ?? []).map((c) => ({ id: c.id, nombre: c.nombre, banco_nombre: c.banco_nombre }))}

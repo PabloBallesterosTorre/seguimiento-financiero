@@ -6,6 +6,7 @@ import { formatMonedaTabla, formatPorcentaje } from "@/lib/formato";
 import { ordenarFilas, type OrdenTabla } from "@/lib/ordenTabla";
 import { useOrdenTabla, ThOrdenable } from "@/components/OrdenTabla";
 import { tableWrapClass, rowDelClass } from "@/components/formStyles";
+import { simularAmortizacion } from "@/lib/amortizacion";
 
 type Deuda = {
   id: string;
@@ -50,6 +51,37 @@ function formatPlazo(meses: number | null): string {
   return resto === 0 ? `${años} ${años === 1 ? "año" : "años"}` : `${años} a. ${resto} m.`;
 }
 
+// Glosario v2, mejora 6: cuánto baja la deuda en los próximos doce meses pagando la cuota
+// (solo la parte de capital, sin intereses).
+function bajaEnUnAño(deuda: Deuda): number {
+  const pendiente = Number(deuda.capital_pendiente);
+  const cuota = Number(deuda.cuota);
+  if (pendiente <= 0 || cuota <= 0) return 0;
+  const { filas } = simularAmortizacion(
+    pendiente,
+    Number(deuda.tipo_interes ?? 0),
+    cuota,
+    Number(deuda.valor_residual ?? 0),
+    undefined,
+    12
+  );
+  return filas.reduce((s, f) => s + f.principal, 0);
+}
+
+// Fin previsto: la fecha de fin si la deuda la tiene; si no, la que sale de la cuota.
+function finPrevisto(deuda: Deuda, meses: number | null): string | null {
+  if (deuda.fecha_fin) return deuda.fecha_fin;
+  if (meses === null || meses === 0) return null;
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + meses, 1)).toISOString().slice(0, 10);
+}
+
+function formatMesAño(iso: string): string {
+  return new Intl.DateTimeFormat("es-ES", { month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${iso.slice(0, 10)}T00:00:00Z`)
+  );
+}
+
 export function DeudasClient({
   deudas,
   moneda,
@@ -65,6 +97,7 @@ export function DeudasClient({
 }) {
   const totalPendiente = deudas.reduce((s, d) => s + Number(d.capital_pendiente), 0);
   const totalCuota = deudas.reduce((s, d) => s + Number(d.cuota), 0);
+  const totalBaja = deudas.reduce((s, d) => s + bajaEnUnAño(d), 0);
   const formatEUR = (v: number) => formatMonedaTabla(v, moneda);
   const cuentaPorId = new Map(cuentas.map((c) => [c.id, c]));
   const { orden, toggle } = useOrdenTabla("deudas", ordenInicial);
@@ -76,6 +109,7 @@ export function DeudasClient({
     cuota: (d) => Number(d.cuota),
     interes: (d) => (d.tipo_interes !== null ? Number(d.tipo_interes) : null),
     plazo: (d) => mesesRestantes(d),
+    baja: (d) => bajaEnUnAño(d),
   });
 
   return (
@@ -89,6 +123,7 @@ export function DeudasClient({
             <ThOrdenable columna="cuota" orden={orden} onToggle={toggle} align="right">Cuota</ThOrdenable>
             <ThOrdenable columna="interes" orden={orden} onToggle={toggle} align="right">Interés</ThOrdenable>
             <ThOrdenable columna="plazo" orden={orden} onToggle={toggle} align="right">Le queda</ThOrdenable>
+            <ThOrdenable columna="baja" orden={orden} onToggle={toggle} align="right">Baja en 12 meses</ThOrdenable>
             <th className="px-4 py-3"></th>
           </tr>
         </thead>
@@ -118,6 +153,13 @@ export function DeudasClient({
               </td>
               <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-ink-tertiary">
                 {formatPlazo(mesesRestantes(deuda))}
+                {(() => {
+                  const fin = finPrevisto(deuda, mesesRestantes(deuda));
+                  return fin ? <div className="mt-0.5 text-[11px]">fin {formatMesAño(fin)}</div> : null;
+                })()}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-ink-secondary">
+                {formatEUR(bajaEnUnAño(deuda))}
               </td>
               <td className="whitespace-nowrap px-4 py-3.5 text-right opacity-100 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
                 {/* "Editar" explícito como en Cuentas e Inversión: antes había que adivinar
@@ -139,7 +181,7 @@ export function DeudasClient({
           ))}
           {deudasOrdenadas.length === 0 && (
             <tr>
-              <td colSpan={7} className="px-4 py-6 text-center text-ink-tertiary">
+              <td colSpan={8} className="px-4 py-6 text-center text-ink-tertiary">
                 Todavía no has dado de alta ninguna deuda.
               </td>
             </tr>
@@ -155,9 +197,11 @@ export function DeudasClient({
                 {formatEUR(totalPendiente)}
               </td>
               <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">{formatEUR(totalCuota)}</td>
-              <td colSpan={3} className="px-4 py-3 text-right text-[11px] text-ink-tertiary">
+              <td colSpan={2} className="px-4 py-3 text-[11px] text-ink-tertiary">
                 al mes
               </td>
+              <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">{formatEUR(totalBaja)}</td>
+              <td></td>
             </tr>
           </tfoot>
         )}

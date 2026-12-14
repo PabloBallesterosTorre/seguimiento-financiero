@@ -340,3 +340,86 @@ export function sumarRepartosApartados(a: RepartoApartados, b: RepartoApartados)
     ahorro: a.ahorro + b.ahorro,
   };
 }
+
+// ---------------------------------------------------------------------------------------
+// Glosario v2, mejora 6 (decisiones de Pablo, 14-12-2026): la Home, en "cómo va el mes",
+// enseña una línea por apartado con SOLO lo que sobra o falta para su objetivo, y una cifra
+// grande: "puedes gastar X € hasta la nómina".
+//
+// - El objetivo de cada apartado es su porcentaje de lo que YA ha entrado en el periodo (no
+//   de los ingresos previstos: con ingresos por entrar, el objetivo saldría inflado y
+//   dejaría gastar más de lo que se tiene).
+// - Apartados de gasto: el objetivo es un tope. Sobra lo que queda por gastar (verde, "+");
+//   si se ha pasado, falta (rojo, "−").
+// - Ahorro, inversión y metas de compra: el objetivo es una meta. Si ya se ha llegado, sobra
+//   (verde, "+"); mientras falta por aportar, es algo pendiente, no un fallo (ámbar).
+// ---------------------------------------------------------------------------------------
+
+export type EstadoLineaApartado = "sobra" | "pasado" | "pendiente";
+
+export type LineaApartadoHome = {
+  id: string;
+  nombre: string;
+  tipo: TipoApartado;
+  objetivo: number;
+  llevado: number;
+  // Positivo: sobra. Negativo: falta (pasado en gasto, pendiente en las metas).
+  diferencia: number;
+  estado: EstadoLineaApartado;
+};
+
+export type ResumenHome = {
+  lineas: LineaApartadoHome[];
+  // Lo que se puede gastar hasta la nómina (nunca negativo), y de dónde sale.
+  puedesGastar: number;
+  libre: number; // lo que sobra en los apartados de gasto que no son lo necesario
+  margen: number; // lo que queda tras pagar lo pendiente y cumplir ahorro e inversión
+  ingresos: number;
+};
+
+const esNecesario = (nombre: string) =>
+  nombre
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .includes("necesari");
+
+// `hastaHoy`: lo real del periodo hasta hoy. `cierre`: lo real más lo pendiente de pagar y
+// aportar (previstos de gasto e inversión), SIN los ingresos que aún no han entrado.
+export function resumenApartadosHome(
+  apartados: (Apartado & { id: string })[],
+  hastaHoy: RepartoApartados,
+  cierre: RepartoApartados
+): ResumenHome {
+  const ingresos = hastaHoy.ingresos;
+  const objetivo = (a: Apartado) => r2((Number(a.porcentaje) / 100) * Math.max(ingresos, 0));
+
+  const lineas = apartados.map((a): LineaApartadoHome => {
+    const obj = objetivo(a);
+    const llevado = r2(a.tipo === "ahorro" ? hastaHoy.ahorro : (hastaHoy.porApartado[a.id] ?? 0));
+    if (a.tipo === "gasto") {
+      const diferencia = r2(obj - llevado);
+      return { id: a.id, nombre: a.nombre, tipo: a.tipo, objetivo: obj, llevado, diferencia, estado: diferencia >= 0 ? "sobra" : "pasado" };
+    }
+    const diferencia = r2(llevado - obj);
+    return { id: a.id, nombre: a.nombre, tipo: a.tipo, objetivo: obj, llevado, diferencia, estado: diferencia >= 0 ? "sobra" : "pendiente" };
+  });
+
+  // Libre: lo que queda en los apartados de gasto discrecional (todos los de gasto menos lo
+  // necesario, que aunque le sobre tope no se puede gastar: faltan recibos por llegar),
+  // contando ya lo pendiente de pagar en ellos.
+  const libre = r2(
+    apartados
+      .filter((a) => a.tipo === "gasto" && !esNecesario(a.nombre))
+      .reduce((s, a) => s + objetivo(a) - (cierre.porApartado[a.id] ?? 0), 0)
+  );
+  // Margen: lo que quedará al cierre con lo ya entrado, después de pagar lo pendiente,
+  // apartar el objetivo de ahorro y completar lo que falte de inversión y metas.
+  const faltaAportar = apartados
+    .filter((a) => a.tipo === "inversion" || a.tipo === "metas")
+    .reduce((s, a) => s + Math.max(0, objetivo(a) - (cierre.porApartado[a.id] ?? 0)), 0);
+  const objetivoAhorro = apartados.filter((a) => a.tipo === "ahorro").reduce((s, a) => s + objetivo(a), 0);
+  const margen = r2(cierre.ahorro - objetivoAhorro - faltaAportar);
+
+  return { lineas, puedesGastar: r2(Math.max(0, Math.min(libre, margen))), libre, margen, ingresos: r2(ingresos) };
+}

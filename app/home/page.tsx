@@ -48,8 +48,10 @@ import {
   apuntesParaApartados,
   repartirPorApartados,
   resolverApartados,
+  resumenApartadosHome,
 } from "@/lib/reparto";
 import { ComoVaElMes } from "./ComoVaElMes";
+import { AvisosPendientes } from "./AvisosPendientes";
 import { valorTuParte } from "@/lib/inmuebles";
 
 const MESES_PASADOS = 6;
@@ -136,6 +138,28 @@ export default async function HomePage({
       ? resolverCuentasSeleccionadas(idsCuentasActivas, cuentasParam, config?.cuentas_excluidas_informes ?? [])
       : new Set(idsDelAmbito);
   const cuentasFiltradas = (cuentas ?? []).filter((c) => cuentasSeleccionadas.has(c.id));
+
+  // Glosario v2, mejora 6: avisos de lo que queda por revisar (movimientos sin categoría y
+  // traspasos sugeridos), solo en las cuentas que se están mirando.
+  const idsSeleccionadas = Array.from(cuentasSeleccionadas);
+  const [{ count: sinCategoriaCount }, { count: traspasosCount }] =
+    idsSeleccionadas.length === 0
+      ? [{ count: 0 }, { count: 0 }]
+      : await Promise.all([
+          supabase
+            .from("movimientos")
+            .select("id", { count: "exact", head: true })
+            .is("categoria_id", null)
+            .in("tipo", ["gasto", "ingreso"])
+            .in("cuenta_id", idsSeleccionadas),
+          supabase
+            .from("movimientos")
+            .select("id", { count: "exact", head: true })
+            .not("traspaso_sugerido_cuenta_id", "is", null)
+            .in("tipo", ["gasto", "ingreso"])
+            .in("cuenta_id", idsSeleccionadas),
+        ]);
+  const pendientesRevision = { sinCategoria: sinCategoriaCount ?? 0, traspasos: traspasosCount ?? 0 };
 
   // La inversión hereda el ámbito de la cuenta donde está custodiada; sin cuenta asignada
   // se considera personal. Sin esto, la vista de Conjunto sumaría la cartera entera —que
@@ -367,8 +391,22 @@ export default async function HomePage({
     });
     // Saldos netos por categoría en todo el periodo: el cierre se calcula con lo real y lo
     // pendiente juntos, no sumando dos repartos (si no, cada parte se netearía por su lado).
+    const hastaHoy = repartirPorApartados(reales, reparto.apartados, apartadoDe, caprichos);
+    // Para "cómo va el mes" y "puedes gastar": lo pendiente de pagar y aportar, pero solo con
+    // lo que ya ha entrado (decisión de Pablo, mejora 6): sin los ingresos previstos.
+    const cierreConLoEntrado = repartirPorApartados(
+      [...reales, ...pendientes.filter((p) => Number(p.importe) < 0)],
+      reparto.apartados,
+      apartadoDe,
+      caprichos
+    );
     return {
-      hastaHoy: repartirPorApartados(reales, reparto.apartados, apartadoDe, caprichos),
+      hastaHoy,
+      resumenHome: resumenApartadosHome(
+        reparto.apartados.filter((a): a is typeof a & { id: string } => Boolean(a.id)),
+        hastaHoy,
+        cierreConLoEntrado
+      ),
       cierre: repartirPorApartados(
         [...reales, ...pendientes],
         reparto.apartados,
@@ -502,7 +540,10 @@ export default async function HomePage({
           hoy={hoy}
           etiquetaMesAnterior={ultimoMesCerrado?.label ?? null}
           ambito={ambito}
+          apartados={repartoApartados?.resumenHome ?? null}
         />
+
+        <AvisosPendientes sinCategoria={pendientesRevision.sinCategoria} traspasos={pendientesRevision.traspasos} />
 
         {repartoApartados ? (
           <RepartoMes

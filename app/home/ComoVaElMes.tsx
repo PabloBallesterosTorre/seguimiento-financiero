@@ -1,5 +1,6 @@
 import { formatMonedaTabla } from "@/lib/formato";
 import type { ComoVaElMes as Datos } from "@/lib/informes";
+import type { ResumenHome } from "@/lib/reparto";
 
 function fechaCorta(iso: string) {
   return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" }).format(
@@ -22,6 +23,7 @@ export function ComoVaElMes({
   hoy,
   etiquetaMesAnterior,
   ambito,
+  apartados = null,
 }: {
   datos: Datos;
   moneda: string;
@@ -32,6 +34,9 @@ export function ComoVaElMes({
   hoy: string;
   etiquetaMesAnterior: string | null;
   ambito: "personal" | "conjunto" | "todo";
+  // Glosario v2, mejora 6: con reparto configurado, arriba va lo que sobra o falta en cada
+  // apartado y cuánto se puede gastar hasta la nómina.
+  apartados?: ResumenHome | null;
 }) {
   const { acumulado, mismoPuntoMesAnterior, cierreMesAnterior } = datos;
   // Tres estados, no dos: más, menos e igual. Pintar un 0,00 € en verde con un "+" delante
@@ -62,6 +67,8 @@ export function ComoVaElMes({
           desde el cierre del {fechaCorta(fechaCierre)}
         </span>
       </div>
+
+      {apartados && <BloqueApartados resumen={apartados} moneda={moneda} />}
 
       <p
         className={`mt-3 break-words font-sora text-[32px] font-bold leading-none tabular-nums sm:text-[44px] ${
@@ -117,5 +124,53 @@ function indicadorMejora(diferencia: number | null) {
     <span className={`ml-2 font-semibold ${diferencia > 0 ? "text-success" : "text-danger"}`}>
       {diferencia > 0 ? "vas mejor" : "vas peor"}
     </span>
+  );
+}
+
+function BloqueApartados({ resumen, moneda }: { resumen: ResumenHome; moneda: string }) {
+  return (
+    <div className="mt-3 border-b border-border pb-5">
+      <p className="text-[13px] text-ink-secondary">Puedes gastar</p>
+      <p className="mt-1 break-words font-sora text-[32px] font-bold leading-none tabular-nums text-ink sm:text-[44px]">
+        {formatMonedaTabla(resumen.puedesGastar, moneda)}
+      </p>
+      <p className="mt-2 text-[13px] text-ink-tertiary">
+        hasta la nómina, contando solo los ingresos que ya han entrado: lo que sobra en tus apartados
+        de gasto que no son lo necesario, sin pasar de lo que queda tras pagar lo pendiente y cumplir
+        el ahorro y la inversión.
+      </p>
+
+      {resumen.lineas.length > 0 && (
+        <ul className="mt-4 space-y-1.5 text-[13px]">
+          {resumen.lineas.map((l) => {
+            const enCero = Math.abs(l.diferencia) < 0.005;
+            const color = enCero
+              ? "text-ink"
+              : l.estado === "sobra"
+                ? "text-success"
+                : l.estado === "pendiente"
+                  ? "text-warning"
+                  : "text-danger";
+            const texto = enCero
+              ? "justo"
+              : l.estado === "sobra"
+                ? "sobra"
+                : l.estado === "pendiente"
+                  ? "por aportar"
+                  : "te has pasado";
+            return (
+              <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-ink-secondary">{l.nombre}</span>
+                <span className={`tabular-nums font-semibold ${color}`}>
+                  {!enCero && (l.diferencia > 0 ? "+" : "−")}
+                  {formatMonedaTabla(Math.abs(l.diferencia), moneda)}
+                  <span className="ml-2 font-normal text-ink-tertiary">{texto}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
