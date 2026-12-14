@@ -180,7 +180,13 @@ export function RepartoConfig({
       </div>
 
       {configurado && (
-        <AsignacionCategorias apartados={apartadosGuardados} categorias={categorias} guardarAsignacion={guardarAsignacion} />
+        <AsignacionCategorias
+          // Se rehace con los datos guardados: nunca se queda con ids de apartados que ya no existen.
+          key={categorias.map((c) => `${c.id}:${c.apartado_id ?? ""}`).join("|")}
+          apartados={apartadosGuardados}
+          categorias={categorias}
+          guardarAsignacion={guardarAsignacion}
+        />
       )}
     </div>
   );

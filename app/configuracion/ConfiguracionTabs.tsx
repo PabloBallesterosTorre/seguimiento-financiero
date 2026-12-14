@@ -172,6 +172,10 @@ export function ConfiguracionTabs({
 
       {tab === "reparto" && (
         <RepartoConfig
+          // Al guardar, la página vuelve con los apartados ya con su id: la clave hace que el
+          // formulario se rehaga con ellos en vez de seguir con la copia anterior sin ids
+          // (que al guardar otra vez borraba y recreaba los apartados).
+          key={apartados.map((a) => `${a.id}:${a.nombre}:${a.porcentaje}:${a.tipo}`).join("|")}
           apartadosGuardados={apartados}
           categorias={categoriasReparto}
           objetivoFijoAnterior={objetivoAhorroMensual}
