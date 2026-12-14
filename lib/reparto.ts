@@ -1,0 +1,327 @@
+// Glosario v2, mejora 5: reparto de los ingresos por porcentajes y metas de compra.
+//
+// El usuario define sus apartados (nombre, porcentaje y tipo) y suman 100 %:
+//   - gasto: necesario, caprichos… Cada categoría de gasto va a uno.
+//   - inversion: aportaciones (suman) y rescates (restan), por categoría y por los
+//     movimientos de inversión importados.
+//   - metas: el dinero de las metas de compra. Se mide con los traspasos netos hacia las
+//     cuentas de caprichos (los de fuera hacia caprichos suman; entre caprichos no aportan;
+//     los que salen restan).
+//   - ahorro: lo que queda. No lleva categorías.
+// El porcentaje de cada apartado es el objetivo; lo real se compara con él.
+
+export type TipoApartado = "gasto" | "metas" | "ahorro" | "inversion";
+
+export type Apartado = { id?: string; nombre: string; porcentaje: number; tipo: TipoApartado };
+
+export const TIPOS_APARTADO: { valor: TipoApartado; etiqueta: string }[] = [
+  { valor: "gasto", etiqueta: "Gasto" },
+  { valor: "metas", etiqueta: "Metas de compra" },
+  { valor: "ahorro", etiqueta: "Ahorro" },
+  { valor: "inversion", etiqueta: "Inversión" },
+];
+
+// El reparto que la app ya tenía puesto (la regla 50/30/20 de Inicio e Informes). Es solo
+// el punto de partida del formulario: no se guarda hasta que el usuario lo confirma.
+export const REPARTO_POR_DEFECTO: Apartado[] = [
+  { nombre: "Necesario", porcentaje: 50, tipo: "gasto" },
+  { nombre: "Caprichos", porcentaje: 30, tipo: "gasto" },
+  { nombre: "Ahorro", porcentaje: 20, tipo: "ahorro" },
+];
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+export function sumaPorcentajes(apartados: Pick<Apartado, "porcentaje">[]): number {
+  return r2(apartados.reduce((s, a) => s + Number(a.porcentaje || 0), 0));
+}
+
+// Mismas reglas que `guardar_reparto` en la base de datos, para dar el motivo antes.
+export function validarApartados(apartados: Apartado[]): string | null {
+  if (apartados.length === 0) return "El reparto necesita al menos un apartado.";
+  const nombres = new Set<string>();
+  for (const a of apartados) {
+    const nombre = a.nombre.trim();
+    if (!nombre) return "Cada apartado necesita un nombre.";
+    if (nombres.has(nombre.toLowerCase())) return `Hay dos apartados que se llaman «${nombre}».`;
+    nombres.add(nombre.toLowerCase());
+    if (!Number.isFinite(a.porcentaje) || a.porcentaje < 0 || a.porcentaje > 100) {
+      return `El porcentaje de «${nombre}» tiene que estar entre 0 y 100.`;
+    }
+  }
+  for (const tipo of ["metas", "ahorro", "inversion"] as const) {
+    if (apartados.filter((a) => a.tipo === tipo).length > 1) {
+      const etiqueta = TIPOS_APARTADO.find((t) => t.valor === tipo)!.etiqueta.toLowerCase();
+      return `Solo puede haber un apartado de ${etiqueta}.`;
+    }
+  }
+  const suma = sumaPorcentajes(apartados);
+  if (Math.abs(suma - 100) > 0.001) return `Los porcentajes tienen que sumar 100 % (ahora suman ${suma} %).`;
+  return null;
+}
+
+// -----------------------------------------------------------------------------------------
+// Apartado de cada categoría
+// -----------------------------------------------------------------------------------------
+
+export type CategoriaReparto = {
+  id: string;
+  nombre?: string;
+  categoria_padre_id: string | null;
+  es_categoria_inversion: boolean;
+  bloque: "ingreso" | "necesario" | "capricho" | null;
+  apartado_id: string | null;
+};
+
+const normalizar = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+
+// Criterio con el que la app propone el apartado de cada categoría (lo revisa el usuario
+// antes de aplicarlo):
+//   1. Ingresos (bloque «ingreso»): sin apartado. Son la base del reparto.
+//   2. Categoría de inversión → el apartado de inversión, si existe.
+//   3. Bloque de la regla 50/30/20 (necesario / caprichos) → el apartado de gasto cuyo
+//      nombre lo recuerde («necesari», «básic», «fij» para necesario; «capricho», «desea»,
+//      «ocio» para caprichos). Si no hay ninguno así, el primer apartado de gasto.
+//   4. Sin bloque: sin apartado (queda «sin apartado» hasta que el usuario lo elija).
+// Una subcategoría sin bloque propio usa el de su madre, como en la regla 50/30/20.
+export function proponerApartado(
+  categoria: CategoriaReparto,
+  padre: CategoriaReparto | undefined,
+  lista: (Apartado & { id: string })[]
+): string | null {
+  const esInversion = categoria.es_categoria_inversion || padre?.es_categoria_inversion === true;
+  const bloque = categoria.bloque ?? padre?.bloque ?? null;
+  if (bloque === "ingreso") return null;
+  if (esInversion) return lista.find((a) => a.tipo === "inversion")?.id ?? null;
+  if (!bloque) return null;
+  const deGasto = lista.filter((a) => a.tipo === "gasto");
+  if (deGasto.length === 0) return null;
+  const pistas = bloque === "necesario" ? ["necesari", "basic", "fij", "esencial"] : ["capricho", "desea", "ocio", "gusto"];
+  const porNombre = deGasto.find((a) => pistas.some((p) => normalizar(a.nombre).includes(p)));
+  return (porNombre ?? deGasto[0]).id;
+}
+
+// Apartado con el que cuenta cada categoría: el suyo o, si no tiene, el de su madre.
+export function resolverApartados(categorias: CategoriaReparto[]): (categoriaId: string | null) => string | null {
+  const porId = new Map(categorias.map((c) => [c.id, c]));
+  return (categoriaId) => {
+    if (!categoriaId) return null;
+    const c = porId.get(categoriaId);
+    if (!c) return null;
+    if (c.apartado_id) return c.apartado_id;
+    const padre = c.categoria_padre_id ? porId.get(c.categoria_padre_id) : undefined;
+    return padre?.apartado_id ?? null;
+  };
+}
+
+export function esCategoriaIngreso(categorias: CategoriaReparto[]): (categoriaId: string | null) => boolean {
+  const porId = new Map(categorias.map((c) => [c.id, c]));
+  return (categoriaId) => {
+    if (!categoriaId) return false;
+    const c = porId.get(categoriaId);
+    if (!c) return false;
+    const padre = c.categoria_padre_id ? porId.get(c.categoria_padre_id) : undefined;
+    return (c.bloque ?? padre?.bloque) === "ingreso";
+  };
+}
+
+// -----------------------------------------------------------------------------------------
+// Reparto real de un periodo
+// -----------------------------------------------------------------------------------------
+
+export type ApunteApartado = {
+  categoria_id: string | null;
+  importe: number; // con signo: positivo entra, negativo sale
+  cuenta_id?: string | null;
+  tipo?: string | null; // gasto, ingreso, traspaso, inversion
+};
+
+export type RepartoApartados = {
+  ingresos: number;
+  porApartado: Record<string, number>; // en positivo lo que se va a cada apartado
+  sinApartado: number;
+  ahorro: number; // ingresos − todo lo demás
+};
+
+// Reparte los movimientos de un periodo entre los apartados.
+//   - Traspasos: solo cuentan los de las cuentas de caprichos, para el apartado de metas.
+//     Sumando todas sus patas en esas cuentas, un traspaso entre dos cuentas de caprichos
+//     se anula solo, uno que entra suma y uno que sale resta.
+//   - Lo demás que pasa dentro de una cuenta de caprichos (la compra de una meta, sus
+//     intereses…) no cuenta: es dinero que ya se repartió al traspasarlo.
+//   - Movimientos de inversión sin categoría (importados del bróker): al apartado de
+//     inversión. Aportación (sale dinero) suma; rescate (entra) resta.
+//   - Categorías: ingresos a la base; el resto al apartado de su categoría. Todo se netea
+//     dentro de su apartado (una devolución resta del gasto).
+export function repartirPorApartados(
+  apuntes: ApunteApartado[],
+  apartados: (Apartado & { id: string })[],
+  apartadoDe: (categoriaId: string | null) => string | null,
+  esIngreso: (categoriaId: string | null) => boolean,
+  cuentasCaprichos: ReadonlySet<string> = new Set(),
+  ingresosExtra = 0
+): RepartoApartados {
+  const porApartado: Record<string, number> = Object.fromEntries(apartados.map((a) => [a.id, 0]));
+  const metas = apartados.find((a) => a.tipo === "metas");
+  const inversion = apartados.find((a) => a.tipo === "inversion");
+  const ahorro = apartados.find((a) => a.tipo === "ahorro");
+  let ingresos = ingresosExtra;
+  let sinApartado = 0;
+
+  for (const a of apuntes) {
+    const importe = Number(a.importe);
+    const enCaprichos = Boolean(a.cuenta_id && cuentasCaprichos.has(a.cuenta_id));
+    if (a.tipo === "traspaso") {
+      if (enCaprichos && metas) porApartado[metas.id] += importe;
+      continue;
+    }
+    if (enCaprichos) continue;
+    if (a.tipo === "inversion" && !a.categoria_id) {
+      if (inversion) porApartado[inversion.id] -= importe;
+      else sinApartado -= importe;
+      continue;
+    }
+    if (esIngreso(a.categoria_id)) {
+      ingresos += importe;
+      continue;
+    }
+    const id = apartadoDe(a.categoria_id);
+    if (id && id in porApartado) porApartado[id] -= importe;
+    else sinApartado -= importe;
+  }
+
+  const repartido = Object.entries(porApartado)
+    .filter(([id]) => id !== ahorro?.id)
+    .reduce((s, [, v]) => s + v, 0);
+  const restante = ingresos - repartido - sinApartado;
+  if (ahorro) porApartado[ahorro.id] = restante;
+  return { ingresos, porApartado, sinApartado, ahorro: restante };
+}
+
+// -----------------------------------------------------------------------------------------
+// Historial: qué reparto estaba vigente
+// -----------------------------------------------------------------------------------------
+
+export type CambioReparto = { vigente_desde: string; apartados: (Apartado & { id: string })[] };
+
+// El reparto vigente en un momento: el último guardado en o antes de esa fecha. Antes del
+// primero no hay reparto (cuenta desde que se configura, sin ir hacia atrás).
+export function repartoVigente(cambios: CambioReparto[], fecha: string): CambioReparto | null {
+  let vigente: CambioReparto | null = null;
+  for (const c of cambios) {
+    if (c.vigente_desde.slice(0, 10) <= fecha && (!vigente || c.vigente_desde > vigente.vigente_desde)) vigente = c;
+  }
+  return vigente;
+}
+
+// -----------------------------------------------------------------------------------------
+// Objetivos mensuales y metas de compra
+// -----------------------------------------------------------------------------------------
+
+// Ingresos medios esperados: la media de los 12 primeros meses de la previsión.
+export function ingresosMediosEsperados(ingresosPorMes: number[]): number {
+  const doce = ingresosPorMes.slice(0, 12);
+  if (doce.length === 0) return 0;
+  return r2(doce.reduce((s, v) => s + v, 0) / doce.length);
+}
+
+export function objetivoMensual(porcentaje: number, ingresosMedios: number): number {
+  return r2((Math.max(0, ingresosMedios) * porcentaje) / 100);
+}
+
+// Traspaso neto hacia las cuentas de caprichos (para comparar con el objetivo de metas).
+export function traspasadoACaprichos(
+  movimientos: { cuenta_id: string; importe: number; tipo: string }[],
+  cuentasCaprichos: ReadonlySet<string>
+): number {
+  return r2(
+    movimientos
+      .filter((m) => m.tipo === "traspaso" && cuentasCaprichos.has(m.cuenta_id))
+      .reduce((s, m) => s + Number(m.importe), 0)
+  );
+}
+
+export type EstadoMeta = "activa" | "comprada" | "cancelada";
+export type Meta = {
+  id: string;
+  nombre: string;
+  precio: number;
+  ambito: "personal" | "conjunto";
+  estado: EstadoMeta;
+  importe_compra?: number | null;
+  comprada_en?: string | null;
+};
+
+// Una meta activa está aprobada cuando el fondo de su vista cubre su precio. Cada meta se
+// compara con el fondo entero: dos metas pueden estar aprobadas a la vez y, al comprar una,
+// el fondo baja y la otra se recalcula sola.
+export function metaAprobada(meta: Pick<Meta, "estado" | "precio">, fondo: number): boolean {
+  return meta.estado === "activa" && fondo >= Number(meta.precio) - 0.005;
+}
+
+// Mes (índice desde el actual, 0 = este mes) en que el fondo llegaría al precio: el fondo
+// de hoy, más lo que la previsión espera en las cuentas de caprichos, más el objetivo
+// mensual de metas traspasado cada mes. Null si en el horizonte no llega.
+export function mesEstimadoMeta(
+  precio: number,
+  fondoActual: number,
+  objetivoMensualMetas: number,
+  flujoPrevistoCaprichos: number[] = [],
+  horizonte = 360
+): number | null {
+  if (fondoActual >= precio) return 0;
+  let fondo = fondoActual;
+  for (let i = 0; i < horizonte; i++) {
+    fondo += objetivoMensualMetas + (flujoPrevistoCaprichos[i] ?? 0);
+    if (fondo >= precio - 0.005) return i;
+  }
+  return null;
+}
+
+// -----------------------------------------------------------------------------------------
+// Movimientos de una selección de cuentas, preparados para el reparto por apartados
+// -----------------------------------------------------------------------------------------
+
+// Como filtrarMovimientosPorCuentasSeleccionadas (lib/informes.ts), salvo en los traspasos
+// de las cuentas de caprichos, que se quedan como traspaso para que cuenten en el apartado
+// de metas (si no, el traspaso de la nómina a caprichos se anularía por interno y el
+// apartado de metas saldría siempre a cero). El resto de traspasos: si la otra pata también
+// está en la selección se anulan; si no, cuentan como entrada o salida sin categoría.
+export function apuntesParaApartados<
+  T extends { cuenta_id: string; tipo: string; importe: number; traspaso_grupo_id: string | null }
+>(movimientos: T[], seleccionadas: ReadonlySet<string>, cuentasCaprichos: ReadonlySet<string>): T[] {
+  const cuentasPorGrupo = new Map<string, Set<string>>();
+  for (const m of movimientos) {
+    if (m.tipo !== "traspaso" || !m.traspaso_grupo_id) continue;
+    if (!cuentasPorGrupo.has(m.traspaso_grupo_id)) cuentasPorGrupo.set(m.traspaso_grupo_id, new Set());
+    cuentasPorGrupo.get(m.traspaso_grupo_id)!.add(m.cuenta_id);
+  }
+  const resultado: T[] = [];
+  for (const m of movimientos) {
+    if (!seleccionadas.has(m.cuenta_id)) continue;
+    if (m.tipo !== "traspaso" || cuentasCaprichos.has(m.cuenta_id)) {
+      resultado.push(m);
+      continue;
+    }
+    const otras = m.traspaso_grupo_id
+      ? Array.from(cuentasPorGrupo.get(m.traspaso_grupo_id) ?? []).filter((c) => c !== m.cuenta_id)
+      : [];
+    if (otras.length > 0 && otras.every((c) => seleccionadas.has(c))) continue;
+    resultado.push({ ...m, tipo: Number(m.importe) >= 0 ? "ingreso" : "gasto" });
+  }
+  return resultado;
+}
+
+export function sumarRepartosApartados(a: RepartoApartados, b: RepartoApartados): RepartoApartados {
+  const porApartado: Record<string, number> = { ...a.porApartado };
+  for (const [id, v] of Object.entries(b.porApartado)) porApartado[id] = (porApartado[id] ?? 0) + v;
+  return {
+    ingresos: a.ingresos + b.ingresos,
+    porApartado,
+    sinApartado: a.sinApartado + b.sinApartado,
+    ahorro: a.ahorro + b.ahorro,
+  };
+}

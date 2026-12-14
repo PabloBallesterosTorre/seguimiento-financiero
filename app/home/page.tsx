@@ -40,6 +40,15 @@ import { KpiDineroDisponible } from "@/app/informes/KpiDineroDisponible";
 import { SelectorCuentas } from "@/components/SelectorCuentas";
 import { SelectorAmbito, type Ambito } from "@/components/SelectorAmbito";
 import { Regla503020 } from "@/components/Regla503020";
+import { RepartoMes } from "@/components/RepartoMes";
+import { leerReparto } from "@/lib/repartoServidor";
+import {
+  apuntesParaApartados,
+  esCategoriaIngreso,
+  repartirPorApartados,
+  resolverApartados,
+  sumarRepartosApartados,
+} from "@/lib/reparto";
 import { ComoVaElMes } from "./ComoVaElMes";
 import { valorTuParte } from "@/lib/inmuebles";
 
@@ -98,6 +107,7 @@ export default async function HomePage({
     supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
     supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, ambito").is("fecha_venta", null),
   ]);
+  const reparto = await leerReparto(supabase);
 
   const moneda = config?.moneda_base ?? "EUR";
 
@@ -110,8 +120,6 @@ export default async function HomePage({
   const mesDeFecha = (fecha: string) => mesDe(fecha, opcionesMes);
   const finDeMes = (year: number, month: number) => finMesFinanciero(year, month, opcionesMes);
   const mesActualLabel = mesDeFecha(hoy);
-  const objetivoAhorroMensual = config?.objetivo_ahorro_mensual ?? null;
-  const incluirInversionEnAhorro = config?.incluir_inversion_en_ahorro ?? true;
 
   const idsCuentasActivas = (cuentas ?? []).map((c) => c.id);
 
@@ -330,6 +338,40 @@ export default async function HomePage({
       interesesPorMes.get(`${mesEnCurso.year}-${mesEnCurso.month}`) ?? 0
     )
   );
+  // Glosario v2, mejora 5: con un reparto configurado, el mes se mide contra tus apartados
+  // (y el objetivo de ahorro es su porcentaje) en vez de contra el 50/30/20 fijo.
+  const repartoApartados = (() => {
+    if (reparto.apartados.length === 0) return null;
+    const caprichos = new Set(reparto.cuentasCaprichos.map((c) => c.id));
+    const apartadoDe = resolverApartados(reparto.categorias);
+    const esIngreso = esCategoriaIngreso(reparto.categorias);
+    const hastaHoy = repartirPorApartados(
+      prorratear(
+        apuntesParaApartados(
+          (historicoCompletoRaw ?? []) as (MovimientoParaInforme & { cuenta_id: string; traspaso_grupo_id: string | null })[],
+          cuentasSeleccionadas,
+          caprichos
+        )
+      ).filter((m) => mesDeFecha(m.fecha) === mesActualLabel && m.fecha <= hoy),
+      reparto.apartados,
+      apartadoDe,
+      esIngreso,
+      caprichos
+    );
+    const pendiente = repartirPorApartados(
+      apuntesPendientesDelMes(previstos, mesEnCurso.year, mesEnCurso.month, {
+        conciliacionesPorMes,
+        categoriasConMovimiento,
+        mediaPorCategoria,
+      }),
+      reparto.apartados,
+      apartadoDe,
+      esIngreso,
+      caprichos,
+      interesesPorMes.get(`${mesEnCurso.year}-${mesEnCurso.month}`) ?? 0
+    );
+    return { hastaHoy, cierre: sumarRepartosApartados(hastaHoy, pendiente) };
+  })();
   const nombreMes = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(
     new Date(mesEnCurso.year, mesEnCurso.month - 1, 1)
   );
@@ -456,24 +498,37 @@ export default async function HomePage({
           ambito={ambito}
         />
 
-        <Regla503020
-          moneda={moneda}
-          etiquetaMes={nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1)}
-          descripcionMes={
-            opcionesMes.activo
-              ? `El mes va de nómina a nómina: ${descripcionMes(mesEnCurso.year, mesEnCurso.month, opcionesMes)}.`
-              : undefined
-          }
-          hastaHoy={repartoHastaHoy}
-          cierre={repartoCierre}
-          objetivo={objetivoAhorroMensual}
-          incluirInversionEnAhorro={incluirInversionEnAhorro}
-        />
+        {repartoApartados ? (
+          <RepartoMes
+            moneda={moneda}
+            etiquetaMes={nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1)}
+            descripcionMes={
+              opcionesMes.activo
+                ? `El mes va de nómina a nómina: ${descripcionMes(mesEnCurso.year, mesEnCurso.month, opcionesMes)}.`
+                : undefined
+            }
+            apartados={reparto.apartados}
+            hastaHoy={repartoApartados.hastaHoy}
+            cierre={repartoApartados.cierre}
+          />
+        ) : (
+          <Regla503020
+            moneda={moneda}
+            etiquetaMes={nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1)}
+            descripcionMes={
+              opcionesMes.activo
+                ? `El mes va de nómina a nómina: ${descripcionMes(mesEnCurso.year, mesEnCurso.month, opcionesMes)}.`
+                : undefined
+            }
+            hastaHoy={repartoHastaHoy}
+            cierre={repartoCierre}
+          />
+        )}
 
         <p className="px-1 text-[13px] text-ink-tertiary">
-          El objetivo de ahorro se edita desde{" "}
-          <Link href="/configuracion" className="font-semibold text-accent">
-            Configuración
+          El reparto por apartados y su objetivo de ahorro se editan desde{" "}
+          <Link href="/configuracion?tab=reparto" className="font-semibold text-accent">
+            Configuración → Reparto
           </Link>
           . El detalle de cuentas está en{" "}
           <Link href="/cuentas" className="font-semibold text-accent">

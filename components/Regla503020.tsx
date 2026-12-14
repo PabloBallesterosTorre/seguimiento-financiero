@@ -58,24 +58,17 @@ export function Regla503020({
   descripcionMes,
   hastaHoy,
   cierre,
-  objetivo,
-  incluirInversionEnAhorro,
 }: {
   moneda: string;
   etiquetaMes: string;
   descripcionMes?: string;
   hastaHoy: Reparto;
   cierre: Reparto;
-  objetivo: number | null;
-  incluirInversionEnAhorro: boolean;
 }) {
   const formatEUR = (v: number) => formatMoneda(v, moneda);
   const pHoy = porcentajes(hastaHoy);
   const pCierre = porcentajes(cierre);
   const haySinClasificar = Math.abs(hastaHoy.sinClasificar) >= 0.5 || Math.abs(cierre.sinClasificar) >= 0.5;
-  // El objetivo se compara con el ahorro según el criterio de Configuración: con o sin lo
-  // que va a inversión, igual que en el resto de la app.
-  const ahorroParaObjetivo = incluirInversionEnAhorro ? cierre.ahorro : cierre.ahorro - cierre.inversion;
 
   const referencia = [
     { clave: "necesario", valor: REFERENCIA_503020.necesario, color: "bg-accent" },
@@ -179,23 +172,15 @@ export function Regla503020({
       </div>
 
       <div className="mt-4 flex flex-col gap-1 text-[13px] text-ink-secondary">
-        {objetivo !== null ? (
-          <p>
-            Objetivo de ahorro: <span className="font-semibold text-ink">{formatEUR(objetivo)}</span>
-            {incluirInversionEnAhorro ? " (contando la inversión)" : " (sin contar la inversión)"} · previsión al cierre{" "}
-            <span className={`font-semibold ${ahorroParaObjetivo >= objetivo ? "text-success" : "text-danger"}`}>
-              {formatEUR(ahorroParaObjetivo)} — {ahorroParaObjetivo >= objetivo ? "se cumple" : "no se cumple"}
-            </span>
-          </p>
-        ) : (
-          <p>
-            Todavía no has fijado un objetivo de ahorro.{" "}
-            <Link href="/configuracion" className="font-semibold text-accent">
-              Configúralo aquí
-            </Link>
-            .
-          </p>
-        )}
+        {/* Glosario v2, mejora 5: el objetivo de ahorro fijo se sustituyó por el porcentaje de
+            ahorro del reparto. Este bloque solo se ve mientras no hay reparto configurado. */}
+        <p>
+          Para medir el mes contra tus propios porcentajes (y tener objetivo de ahorro), configura tu reparto en{" "}
+          <Link href="/configuracion?tab=reparto" className="font-semibold text-accent">
+            Configuración → Reparto
+          </Link>
+          .
+        </p>
         {haySinClasificar && (
           <p className="text-ink-tertiary">
             Hay movimientos en categorías sin bloque o sin categoría.{" "}

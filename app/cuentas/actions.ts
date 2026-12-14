@@ -173,3 +173,25 @@ export async function alternarExclusionInformes(formData: FormData) {
   revalidatePath("/planificador");
   revalidatePath("/configuracion");
 }
+
+// Glosario v2, mejora 5: marcar o desmarcar una cuenta como de "caprichos" (su dinero es el
+// fondo de las metas de compra). Solo a mano, desde la ficha. Al desmarcar, la pantalla
+// avisa antes de que ese dinero deja de contar para caprichos.
+export async function marcarCuentaCaprichos(formData: FormData): Promise<ResultadoCuenta> {
+  const supabase = await createClient();
+  const id = formData.get("id") as string;
+  const valor = formData.get("es_caprichos") === "true";
+  if (!id) return { ok: false, error: "Falta la cuenta." };
+  if (valor) {
+    const { data: cuenta } = await supabase.from("cuentas").select("activa").eq("id", id).maybeSingle();
+    if (cuenta?.activa === false) return { ok: false, error: "La cuenta está cerrada: no se puede marcar como de caprichos." };
+  }
+  const { error } = await supabase.from("cuentas").update({ es_caprichos: valor }).eq("id", id);
+  if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido cambiar la cuenta.") };
+  revalidatePath(`/cuentas/${id}`);
+  revalidatePath("/cuentas");
+  revalidatePath("/metas");
+  revalidatePath("/home");
+  revalidatePath("/informes");
+  return { ok: true };
+}

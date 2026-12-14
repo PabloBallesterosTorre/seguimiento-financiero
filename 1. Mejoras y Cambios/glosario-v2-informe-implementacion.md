@@ -441,3 +441,142 @@ Pendiente de que lo confirmes más adelante, como dice la v2. No se ha hecho nad
 
 - Pruebas: 481 en verde, entre ellas las nuevas de `lib/cuentasCerradas.test.ts`.
 - `tsc` sin errores y `npm run build` correcto.
+
+# Tercera entrega (14-12-2026): Mejora 5, Metas de compra y reparto en porcentajes
+
+Implementada a petición de Pablo («Sí, implementa la mejora 5»).
+
+## Lo que había antes y se ha quitado (para no perderlo)
+
+- **Tu objetivo de ahorro fijo era 500,00 € al mes**, con el interruptor «incluir la inversión en el
+  ahorro» **desactivado**.
+- Se ha copiado en la tabla `respaldo_glosario_v2_20261214_objetivo` antes de tocar nada.
+- Las columnas siguen en la base de datos, pero la app ya no las usa:
+  - el objetivo fijo lo sustituye el porcentaje del apartado de ahorro;
+  - el interruptor desaparece, porque la inversión ya es su propio apartado.
+- La pestaña «Objetivo de ahorro» de Configuración pasa a llamarse **Reparto** y recuerda el importe
+  antiguo como referencia.
+
+## Cambios en la base de datos (migración 0046)
+
+- `reparto_apartados`: tus apartados, cada uno con nombre, porcentaje y tipo.
+  - Los tipos son gasto, metas de compra, ahorro e inversión.
+  - Los porcentajes tienen que sumar 100 %.
+  - Como mucho hay un apartado de metas, uno de ahorro y uno de inversión.
+- `reparto_cambios`: el historial de cada reparto guardado, con la fecha desde la que vale. Así, un
+  cambio cuenta desde ese momento y no recalcula nada anterior.
+- `categorias.apartado_id`: el apartado de cada categoría. Solo puede ser un apartado de gasto o de
+  inversión.
+- `cuentas.es_caprichos`: el selector «cuenta de caprichos».
+- `metas_compra`: cada meta, con estos campos:
+  - nombre, precio y propiedad (personal o conjunta);
+  - estado (activa, comprada o cancelada);
+  - el gasto de la compra.
+
+**Reglas que la base de datos hace cumplir:**
+
+- Solo se compra con un gasto de una cuenta de caprichos.
+- Una meta comprada no se puede editar ni borrar.
+- El gasto de una compra no se puede borrar.
+
+## Qué hace la app
+
+### Configuración → Reparto
+
+- Creas tus apartados con su porcentaje.
+  - Mientras no hay ninguno, la pantalla propone el 50/30/20 de siempre.
+  - **No se ha guardado ninguno por ti.**
+- Una vez guardado, aparece la tabla de categorías con el apartado propuesto para cada una.
+  - **No se aplica hasta que pulses «Guardar asignación»**: así revisas la lista antes.
+  - Cada fila se puede cambiar.
+- Las categorías de ingreso no llevan apartado: son la base del reparto, y cuentan todos los
+  ingresos.
+- Una categoría nueva nace ya con su apartado propuesto.
+
+**Criterio de la propuesta:**
+
+1. Categoría de ingreso: sin apartado (es la base).
+2. Categoría de inversión: el apartado de inversión.
+3. Bloque «necesario» o «caprichos»: el apartado de gasto cuyo nombre lo recuerde.
+   - Para necesario: «necesari», «básic», «fij», «esencial».
+   - Para caprichos: «capricho», «desea», «ocio», «gusto».
+   - Si ninguno lo recuerda, el primer apartado de gasto.
+4. Sin bloque: sin apartado, hasta que lo elijas tú.
+5. Una subcategoría sin bloque propio sigue a su madre.
+
+### Inicio e Informes
+
+- Con un reparto guardado, el bloque del 50/30/20 se sustituye por **«Reparto»**.
+- Para cada apartado enseña:
+  - la referencia, que es su porcentaje de lo que entra en el mes;
+  - lo real hasta hoy;
+  - la previsión al cierre.
+- **Ahorro**: es lo que queda. Tu objetivo de ahorro es su porcentaje, y se dice si se cumple.
+- **Inversión**: aportaciones menos rescates, incluidos los movimientos del bróker sin categoría.
+- **Metas de compra**: lo traspasado neto a tus cuentas de caprichos. No dice si se cumple, tal como
+  pedía el documento; eso queda para los informes.
+- Sin reparto guardado, se sigue viendo el 50/30/20, con un enlace a Configuración → Reparto.
+
+### Cuentas
+
+- En la ficha hay una sección **Caprichos** para marcar o desmarcar la cuenta.
+  - Desmarcar avisa siempre.
+  - Una cuenta cerrada no se puede marcar.
+  - **No se ha marcado ninguna por ti.**
+- En la lista de cuentas, las de caprichos llevan una etiqueta.
+
+### Futuro → Metas de compra (pantalla nueva)
+
+- **El fondo personal y el conjunto**: la suma de los saldos de tus cuentas de caprichos abiertas de
+  cada propiedad.
+- **Cuánto toca traspasar a caprichos cada mes**, en total y por propiedad.
+  - Se calcula como el % del apartado de metas × los ingresos medios previstos, que son la media de
+    los 12 primeros meses de la previsión de esa propiedad.
+  - Nunca se reparte por cuenta, y la app no mueve dinero.
+- **Alta de metas**: nombre, precio y propiedad.
+- **Cada meta activa** muestra:
+  - «Aprobada» si el fondo de su propiedad cubre el precio, o «Faltan X €»;
+  - el **mes estimado** en que se llegaría, según la previsión más el objetivo mensual.
+- **Acciones sobre cada meta:**
+  - Editar.
+  - Cancelar: solo la quita de la lista, y pide confirmación.
+  - **Marcar como comprada**: eliges el gasto de la compra entre los de tus cuentas de caprichos de
+    los últimos 6 meses. Si el gasto no coincide con el precio, manda el gasto y se avisa. Después,
+    la meta queda bloqueada.
+- **Las compradas** se ven aparte: precio, gasto real y fecha.
+
+## Interpretaciones mías (revísalas)
+
+- **El apartado de metas solo mide traspasos a caprichos.**
+  - Las compras, intereses y demás movimientos dentro de una cuenta de caprichos no cuentan en el
+    reparto, para no contar dos veces el mismo dinero.
+  - Un traspaso entre dos cuentas de caprichos se anula.
+- **A un apartado de ahorro o de metas no se le pueden asignar categorías**: el ahorro es lo que
+  sobra, y metas se mide por traspasos.
+- **Los ingresos medios se calculan por propiedad** (personal o conjunta), igual que el fondo.
+- **Una meta conjunta puede comprarse con un gasto de una cuenta de caprichos personal** (o al revés):
+  se permite, pero avisa. Lo normal es que sea de su misma propiedad.
+- **Inicio e Informes usan el reparto vigente hoy.**
+  - Los porcentajes cuentan desde que los guardas.
+  - El historial queda registrado para los informes futuros.
+- **Cuenta de caprichos cerrada**: deja de sumar al fondo. Si no queda ninguna de esa propiedad, sus
+  metas siguen activas pero no se pueden aprobar.
+
+## Lo que tienes que hacer tú
+
+1. **Guardar tu reparto en Configuración → Reparto**: tus apartados y porcentajes, incluido uno de
+   metas de compra si lo quieres.
+2. **Revisar la asignación de categorías propuesta** y pulsar «Guardar asignación».
+3. **Marcar tus cuentas de caprichos** desde su ficha. Si aún no existen, créalas primero.
+4. **Crear tus metas** en Futuro → Metas de compra.
+
+## Comprobaciones (tercera entrega)
+
+- Pruebas: 495 en verde, entre ellas las nuevas de `lib/reparto.test.ts`.
+- `tsc` sin errores y `npm run build` correcto.
+- Migración 0046 aplicada en desarrollo y en producción.
+- Probada en producción como Pablo dentro de una transacción deshecha:
+  - un reparto que suma 90 % se rechaza;
+  - uno de 4 apartados se guarda con su foto en el historial;
+  - se crea una meta.
+- Después no quedó nada guardado: 0 apartados, 0 metas y 0 cuentas de caprichos.

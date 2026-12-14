@@ -35,25 +35,9 @@ export async function guardarConfiguracionGeneral(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function guardarObjetivoAhorroGlobal(formData: FormData) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return;
-
-  const objetivoRaw = formData.get("objetivo_ahorro_mensual") as string;
-
-  await upsertConfiguracion(supabase, user.id, {
-    objetivo_ahorro_mensual: objetivoRaw ? Number(objetivoRaw) : null,
-    incluir_inversion_en_ahorro: formData.get("incluir_inversion_en_ahorro") === "on",
-  });
-
-  revalidatePath("/home");
-  revalidatePath("/configuracion");
-}
+// El objetivo de ahorro fijo (pestaña "Objetivo de ahorro") se ha sustituido por el reparto
+// por porcentajes (glosario v2, mejora 5; ver accionesReparto.ts). El importe que hubiera
+// guardado sigue en la base de datos, pero ya no se usa.
 
 // Tanda 12: el mes financiero. Se guarda la categoría que ancla la frontera, no la fecha
 // concreta: las fechas se releen de los movimientos en cada carga, así que el mes de

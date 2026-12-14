@@ -19,6 +19,14 @@ import {
   type CategoriaConBloque,
 } from "@/lib/regla503020";
 import { calcularInteresesPrevistos } from "@/lib/intereses";
+import { leerReparto } from "@/lib/repartoServidor";
+import {
+  apuntesParaApartados,
+  esCategoriaIngreso,
+  repartirPorApartados,
+  resolverApartados,
+  sumarRepartosApartados,
+} from "@/lib/reparto";
 import { mapaMediaPorCategoria, type MovimientoHistorico } from "@/lib/deteccionPatrones";
 import {
   construirHistoricoPatrimonio,
@@ -95,6 +103,7 @@ export default async function InformesPage({
     user ? obtenerConfiguracion(supabase, user.id) : null,
     supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
   ]);
+  const reparto = await leerReparto(supabase);
 
   const moneda = config?.moneda_base ?? "EUR";
 
@@ -310,6 +319,39 @@ export default async function InformesPage({
       interesesPorMes.get(`${mesActualYear}-${mesActualMonth}`) ?? 0
     )
   );
+  // Glosario v2, mejora 5: el mismo reparto por apartados que en la Home.
+  const repartoApartados = (() => {
+    if (reparto.apartados.length === 0) return null;
+    const caprichos = new Set(reparto.cuentasCaprichos.map((c) => c.id));
+    const apartadoDe = resolverApartados(reparto.categorias);
+    const esIngreso = esCategoriaIngreso(reparto.categorias);
+    const hastaHoy = repartirPorApartados(
+      prorratear(
+        apuntesParaApartados(
+          (historicoCompletoRaw ?? []) as (MovimientoParaInforme & { cuenta_id: string; traspaso_grupo_id: string | null })[],
+          cuentasSeleccionadas,
+          caprichos
+        )
+      ).filter((m) => mesDeFecha(m.fecha) === mesActualLabel && m.fecha <= hoy),
+      reparto.apartados,
+      apartadoDe,
+      esIngreso,
+      caprichos
+    );
+    const pendiente = repartirPorApartados(
+      apuntesPendientesDelMes(previstos, mesActualYear, mesActualMonth, {
+        conciliacionesPorMes,
+        categoriasConMovimiento,
+        mediaPorCategoria,
+      }),
+      reparto.apartados,
+      apartadoDe,
+      esIngreso,
+      caprichos,
+      interesesPorMes.get(`${mesActualYear}-${mesActualMonth}`) ?? 0
+    );
+    return { hastaHoy, cierre: sumarRepartosApartados(hastaHoy, pendiente) };
+  })();
   const nombreMesActual = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(
     new Date(mesActualYear, mesActualMonth - 1, 1)
   );
@@ -449,9 +491,17 @@ export default async function InformesPage({
             etiquetaMes: nombreMesActual.charAt(0).toUpperCase() + nombreMesActual.slice(1),
             hastaHoy: repartoHastaHoy,
             cierre: repartoCierre,
-            objetivo: config?.objetivo_ahorro_mensual ?? null,
-            incluirInversionEnAhorro: config?.incluir_inversion_en_ahorro ?? true,
           }}
+          repartoMes={
+            repartoApartados
+              ? {
+                  etiquetaMes: nombreMesActual.charAt(0).toUpperCase() + nombreMesActual.slice(1),
+                  apartados: reparto.apartados,
+                  hastaHoy: repartoApartados.hastaHoy,
+                  cierre: repartoApartados.cierre,
+                }
+              : null
+          }
           gastosNetos={gastosNetos.map(conNombre)}
           ingresosNetos={ingresosNetos.map(conNombre)}
           etiquetaRango={rango === "todos" ? "Todo el histórico" : `Últimos ${rango} meses`}
