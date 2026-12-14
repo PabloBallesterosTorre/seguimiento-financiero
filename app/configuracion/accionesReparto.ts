@@ -20,6 +20,21 @@ export async function guardarReparto(apartados: Apartado[]): Promise<ResultadoRe
   if (error) return { ok: false, error };
 
   const supabase = await createClient();
+  // Un apartado que llega sin id pero con el nombre de uno que ya existe es ese mismo
+  // apartado: se le pone su id para actualizarlo en vez de borrarlo y crearlo de nuevo (lo
+  // que dejaría sin apartado a sus categorías).
+  const { data: existentes } = await supabase.from("reparto_apartados").select("id, nombre");
+  const usados = new Set(limpios.map((a) => a.id).filter(Boolean));
+  for (const a of limpios) {
+    if (a.id) continue;
+    const mismo = (existentes ?? []).find(
+      (e) => !usados.has(e.id as string) && (e.nombre as string).trim().toLowerCase() === a.nombre.toLowerCase()
+    );
+    if (mismo) {
+      a.id = mismo.id as string;
+      usados.add(a.id);
+    }
+  }
   const { error: errorGuardar } = await supabase.rpc("guardar_reparto", { p_apartados: limpios });
   if (errorGuardar) return { ok: false, error: mensajeParaUsuario(errorGuardar, "No se ha podido guardar el reparto.") };
 
