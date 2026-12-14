@@ -71,6 +71,12 @@ export function InversionesClient({
   eliminarInversion: (formData: FormData) => void;
 }) {
   const formatEUR = (v: number) => formatMonedaTabla(v, moneda);
+  // Glosario v2, mejora 6: la aportación recurrente se ve con su importe (el del previsto).
+  const importePrevisto = new Map(previstosInversion.map((p) => [p.id, Math.abs(p.importe_estimado)]));
+  const textoAportacion = (inv: { movimiento_previsto_id: string | null }) => {
+    const importe = inv.movimiento_previsto_id ? importePrevisto.get(inv.movimiento_previsto_id) : undefined;
+    return importe === undefined ? "" : ` de ${formatEUR(importe)}`;
+  };
   const [editando, setEditando] = useState<string | null>(null);
 
   const totalAportado = inversiones.reduce((s, i) => s + (i.operaciones > 0 ? i.aportadoNeto : 0), 0);
@@ -169,6 +175,14 @@ export function InversionesClient({
                   {inv.tipo_activo.replace(/_/g, " ")}
                   {inv.isin && <span className="ml-1.5 font-mono uppercase">{inv.isin}</span>}
                 </p>
+                {(inv.es_recurrente || inv.rentabilidad_anual_asumida !== null) && (
+                  <p className="mt-0.5 truncate text-[11px] text-ink-tertiary">
+                    {inv.es_recurrente && <span className="font-semibold text-accent">Recurrente{textoAportacion(inv)}</span>}
+                    {inv.es_recurrente && inv.rentabilidad_anual_asumida !== null && " · "}
+                    {inv.rentabilidad_anual_asumida !== null &&
+                      `esperada ${formatPorcentaje(inv.rentabilidad_anual_asumida, { decimales: 1 })} al año`}
+                  </p>
+                )}
               </div>
               <p className="shrink-0 text-right font-sora text-lg font-bold tabular-nums text-ink">
                 {formatEUR(inv.valor_actual)}
@@ -281,8 +295,15 @@ export function InversionesClient({
                     <p className="mt-0.5 truncate text-[11px] capitalize text-ink-tertiary">
                       {inv.tipo_activo.replace(/_/g, " ")}
                       {inv.isin && <span className="ml-1.5 font-mono uppercase">{inv.isin}</span>}
-                      {inv.es_recurrente && <span className="ml-1.5 font-semibold text-accent">· recurrente</span>}
+                      {inv.es_recurrente && (
+                        <span className="ml-1.5 font-semibold text-accent">· recurrente{textoAportacion(inv)}</span>
+                      )}
                     </p>
+                    {inv.rentabilidad_anual_asumida !== null && (
+                      <p className="mt-0.5 text-[11px] text-ink-tertiary">
+                        Esperada {formatPorcentaje(inv.rentabilidad_anual_asumida, { decimales: 1 })} al año
+                      </p>
+                    )}
                     {/* Las acciones aparecen al señalar la fila. Con siete posiciones no
                         molestan, pero el patrón es el mismo que en Movimientos, donde
                         "Eliminar" se repetía 98 veces con peso completo. */}

@@ -31,6 +31,10 @@ type Cuenta = {
 
 type Desfase = { cuentaId: string; desfase: number; saldoEsperado: number };
 
+function interesesDoceMeses(saldo: number, tipoAnual: number): number {
+  return saldo * (Math.pow(1 + tipoAnual / 100 / 12, 12) - 1);
+}
+
 export function CuentasClient({
   cuentas,
   moneda,
@@ -293,7 +297,16 @@ export function CuentasClient({
                   </td>
                   <td className="px-4 py-3.5 text-ink-secondary">
                     {cuenta.es_remunerada && cuenta.tipo_interes !== null ? (
-                      <span className="tabular-nums">{formatPorcentaje(Number(cuenta.tipo_interes), { decimales: 2 })}</span>
+                      <>
+                        <span className="tabular-nums">{formatPorcentaje(Number(cuenta.tipo_interes), { decimales: 2 })}</span>
+                        {/* Glosario v2, mejora 6: estimación de intereses a 12 meses con el
+                            saldo de hoy, capitalizando cada mes. */}
+                        {Number(cuenta.saldo_actual) > 0 && (
+                          <div className="mt-0.5 text-[11px] tabular-nums text-ink-tertiary" title="Con el saldo de hoy, a 12 meses">
+                            ≈ {formatEUR(interesesDoceMeses(Number(cuenta.saldo_actual), Number(cuenta.tipo_interes)))} en 12 meses
+                          </div>
+                        )}
+                      </>
                     ) : (
                       <span className="text-faint">—</span>
                     )}

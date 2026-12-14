@@ -40,7 +40,12 @@ export function ConfiguracionTabs({
   crearClave,
   revocarClave,
   tabInicial,
+  inicioMedia = null,
+  cuentasCaprichos = [],
 }: {
+  // Glosario v2, mejora 6: se ven aquí, solo de lectura.
+  inicioMedia?: string | null;
+  cuentasCaprichos?: { id: string; nombre: string; banco_nombre: string | null; activa: boolean }[];
   email: string;
   nombre: string | null;
   monedaBase: string;
@@ -183,6 +188,36 @@ export function ConfiguracionTabs({
           guardarReparto={guardarReparto}
           guardarAsignacion={guardarAsignacionApartados}
         />
+      )}
+
+      {tab === "reparto" && (
+        <div className={`${cardClass} max-w-lg space-y-4 text-sm`}>
+          <div>
+            <p className="font-semibold text-ink">Inicio de la media</p>
+            <p className="mt-1 text-ink-secondary">
+              {inicioMedia
+                ? `Las medias por categoría cuentan desde el ${new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${inicioMedia}T00:00:00Z`))}.`
+                : "Las medias por categoría cuentan con todo el histórico."}
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold text-ink">Cuentas de caprichos</p>
+            {cuentasCaprichos.length === 0 ? (
+              <p className="mt-1 text-ink-secondary">Ninguna.</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5 text-ink-secondary">
+                {cuentasCaprichos.map((c) => (
+                  <li key={c.id}>
+                    {c.banco_nombre ? `${c.banco_nombre} · ` : ""}
+                    {c.nombre}
+                    {!c.activa && " (cerrada)"}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-1 text-[12px] text-ink-tertiary">Se marcan en el detalle de cada cuenta.</p>
+          </div>
+        </div>
       )}
 
       {tab === "meses" && (

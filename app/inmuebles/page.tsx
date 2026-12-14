@@ -154,6 +154,22 @@ export default async function InmueblesPage() {
                     </dd>
                   </div>
                 </dl>
+                {/* Glosario v2, mejora 6: la rentabilidad también en el listado, no solo en el detalle. */}
+                {(rendimiento.rentabilidadBruta !== null || rendimiento.rentabilidadNeta !== null) && (
+                  <p className="mt-3 text-[12px] text-ink-secondary">
+                    Rentabilidad
+                    {rendimiento.rentabilidadNeta !== null && (
+                      <span className={`ml-1 font-semibold ${rendimiento.rentabilidadNeta < 0 ? "text-danger" : "text-ink"}`}>
+                        neta {formatPorcentaje(rendimiento.rentabilidadNeta)}
+                      </span>
+                    )}
+                    {rendimiento.rentabilidadBruta !== null && (
+                      <span className="ml-1 text-ink-tertiary">
+                        {rendimiento.rentabilidadNeta !== null ? "· " : ""}bruta {formatPorcentaje(rendimiento.rentabilidadBruta)}
+                      </span>
+                    )}
+                  </p>
+                )}
                 {reval && (
                   <p className="mt-3 text-[11px] text-ink-tertiary">
                     {reval.abs >= 0 ? "Revalorización" : "Pérdida de valor"} desde la compra: {reval.abs >= 0 ? "+" : "−"}

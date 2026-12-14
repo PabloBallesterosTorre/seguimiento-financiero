@@ -48,12 +48,20 @@ export function CategoriasClient({
   crearCategoriasSugeridas,
   obtenerMovimientosDeCategoria,
   usos,
+  netos = {},
+  apartados = null,
+  periodo = null,
   moneda = "EUR",
   cuentas = [],
 }: {
   categorias: Categoria[];
   cuentas?: { id: string; label: string }[];
   usos: Record<string, number>;
+  // Glosario v2, mejora 6: neto de cada categoría en el periodo en curso y su apartado del
+  // reparto (null si no hay reparto configurado: entonces se ve el bloque 50/30/20).
+  netos?: Record<string, number>;
+  apartados?: Record<string, string> | null;
+  periodo?: string | null;
   crearCategoria: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   actualizarCategoria: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   eliminarCategoria: (formData: FormData) => void;
@@ -149,6 +157,7 @@ export function CategoriasClient({
         />
         <p className="text-[13px] text-ink-tertiary">
           {categorias.length} categorías · {sinUsar} sin usar
+          {periodo && <> · importes netos {periodo}</>}
         </p>
       </div>
 
@@ -173,6 +182,9 @@ export function CategoriasClient({
                     setAbierto={setAbierto}
                     eliminarCategoria={eliminarCategoria}
                     usos={usos[cat.id] ?? 0}
+                    neto={netos[cat.id] ?? 0}
+                    apartado={apartados ? apartados[cat.id] ?? null : undefined}
+                    formatEUR={formatEUR}
                   />
                   {abierto === cat.id && (
                     <tr className="border-t border-border bg-page">
@@ -200,6 +212,9 @@ export function CategoriasClient({
                         setAbierto={setAbierto}
                         eliminarCategoria={eliminarCategoria}
                         usos={usos[sub.id] ?? 0}
+                        neto={netos[sub.id] ?? 0}
+                        apartado={apartados ? apartados[sub.id] ?? null : undefined}
+                        formatEUR={formatEUR}
                       />
                       {abierto === sub.id && (
                         <tr className="border-t border-border bg-page">
@@ -245,6 +260,9 @@ function FilaCategoria({
   setAbierto,
   eliminarCategoria,
   usos,
+  neto = 0,
+  apartado,
+  formatEUR,
 }: {
   categoria: Categoria;
   bloquePadre?: Bloque | null;
@@ -253,6 +271,10 @@ function FilaCategoria({
   setAbierto: (v: "nueva" | string | null) => void;
   eliminarCategoria: (formData: FormData) => void;
   usos: number;
+  neto?: number;
+  // undefined: no hay reparto (se enseña el bloque). null: hay reparto pero sin apartado.
+  apartado?: string | null;
+  formatEUR: (v: number) => string;
 }) {
   // Bloque con el que cuenta en la regla 50/30/20: el suyo, o el del padre si no tiene.
   const bloque = categoria.bloque ?? bloquePadre;
@@ -267,6 +289,16 @@ function FilaCategoria({
           <span className="mr-2 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
             Inversión · Ahorro
           </span>
+        ) : apartado !== undefined ? (
+          apartado ? (
+            <span className="mr-2 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+              {apartado}
+            </span>
+          ) : (
+            <span className="mr-2 rounded-full border border-border-strong px-2.5 py-0.5 text-[11px] font-semibold text-ink-tertiary">
+              Sin apartado
+            </span>
+          )
         ) : bloque ? (
           <span
             className={`mr-2 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${COLOR_BLOQUE[bloque]} ${heredado ? "opacity-60" : ""}`}
@@ -278,6 +310,20 @@ function FilaCategoria({
         ) : (
           <span className="mr-2 rounded-full border border-border-strong px-2.5 py-0.5 text-[11px] font-semibold text-ink-tertiary">
             Sin bloque
+          </span>
+        )}
+        {categoria.no_se_repite && (
+          <span className="mr-2 rounded-full bg-chip px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary">
+            No se repite
+          </span>
+        )}
+        {Math.abs(neto) >= 0.005 && (
+          <span
+            className={`mr-2 text-[12px] font-semibold tabular-nums ${neto < 0 ? "text-ink" : "text-success"}`}
+            title="Neto del periodo en curso"
+          >
+            {neto > 0 ? "+" : "−"}
+            {formatEUR(Math.abs(neto))}
           </span>
         )}
         {usos === 0 ? (

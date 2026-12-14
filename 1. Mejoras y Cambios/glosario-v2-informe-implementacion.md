@@ -816,3 +816,64 @@ quitar «Importar» del menú.
 - **Dejar la categoría vacía la quita.** Se ve en el resumen antes de confirmar.
 - **No se aprenden reglas de categorización** con los cambios del Excel, a diferencia de cuando se categoriza
   en la pantalla. Si quieres que aprenda de ellos, dímelo.
+
+## Sexta entrega
+
+### Mejora 6: qué información muestra cada pantalla (implementada)
+
+Implementado lo que decidió Pablo. Las propuestas de Claude marcadas «por confirmar» no se han tocado.
+
+**Home, «cómo va el mes»** (arriba de la tarjeta, solo si hay reparto configurado):
+- **«Puedes gastar X €»**, en grande, hasta la nómina, sin reparto por días.
+  - Cuenta solo los ingresos que ya han entrado; los previstos no entran.
+  - Es lo que sobra en los apartados de gasto que no son «necesario», sin pasar de lo que queda tras pagar
+    los gastos pendientes del mes y cumplir el ahorro y la inversión.
+- **Una línea por apartado** con solo lo que sobra o falta frente a su objetivo (porcentaje × ingresos ya
+  entrados), con saldos netos (mejora 5):
+  - verde y con «+» cuando sobra;
+  - rojo y con «−» cuando se ha pasado;
+  - ámbar en ahorro, inversión y metas mientras falta por aportar.
+- **Avisos de pendientes**: movimientos sin categoría y posibles traspasos por confirmar, con enlace a
+  Movimientos. Si no hay nada pendiente no sale nada.
+
+**Movimientos**: filtros por cuenta, categoría (incluye sus subcategorías), fechas y tipo. Los pendientes
+de categoría siguen arriba. Cada gasto o ingreso lleva su etiqueta de tipo.
+
+**Menú**: quitada la entrada «Importar». La pantalla se mantiene: se llega desde el botón «Importar CSV»
+de Movimientos, que abre la misma pantalla con sus avisos y rechazados (mejora 2).
+
+**Cuentas**: en las remuneradas, la estimación de intereses a 12 meses con el saldo de hoy.
+
+**Categorías**:
+- el apartado del reparto de cada categoría (en lugar del bloque 50/30/20 cuando hay reparto);
+- su neto del periodo en curso;
+- la marca «No se repite».
+
+Los movimientos al abrirla ya estaban.
+
+**Inversiones**: la rentabilidad esperada y el importe de la aportación recurrente. El valor, lo aportado y
+la rentabilidad real ya estaban.
+
+**Deudas**: el fin previsto y cuánto baja en los próximos 12 meses (solo capital), con su total. El
+pendiente y la cuota ya estaban.
+
+**Inmuebles**: la rentabilidad neta y bruta en cada tarjeta. El valor y el flujo mensual ya estaban.
+
+**Metas de compra**: no faltaba nada (precio, fondo, aprobada y fecha estimada).
+
+**Previsión**: nueva sección «Previsión a 30 años», arriba de la pantalla. Lo que ya había debajo (el flujo
+de caja de los próximos meses y la conciliación) no se ha tocado.
+- Tabla y gráfica de líquido, inversión, deuda y patrimonio al cierre de cada año.
+- Los años se despliegan a meses.
+- Se puede elegir con o sin deuda, y la vista personal, conjunta o total.
+- Usa el cálculo de la mejora 4, con sus avisos.
+
+**Configuración** (pestaña Reparto): además de los porcentajes, la fecha de inicio de la media (solo
+lectura) y la lista de cuentas de caprichos, que se marcan en el detalle de cada cuenta.
+
+**Sin tocar, por ser propuestas por confirmar:**
+- el Reparto en el menú;
+- el solape entre Previsión y Planificador (descripción para Pablo en el resumen de la entrega);
+- los inmuebles dentro de Activos.
+
+La Configuración está en el menú de ajustes, junto al perfil.
