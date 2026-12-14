@@ -3,7 +3,7 @@ import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
 import { leerConciliaciones } from "@/lib/conciliacionServidor";
-import { construirPeriodosConciliados, contarConciliacionesPorMes, generarMeses, generarMesesHaciaAtras, type MovimientoPrevisto } from "@/lib/prevision";
+import { construirPeriodosConciliados, contarConciliacionesPorMes, generarMeses, generarMesesHaciaAtras, type MovimientoPrevisto, type RangoDeMes } from "@/lib/prevision";
 import { calcularInteresesPrevistos } from "@/lib/intereses";
 import { mapaMediaPorCategoria, type MovimientoHistorico } from "@/lib/deteccionPatrones";
 import {
@@ -16,7 +16,7 @@ import {
   type PuntoProyeccion,
 } from "@/lib/planificador";
 import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
-import { mesDe, finMesFinanciero } from "@/lib/mesFinanciero";
+import { mesDe, finMesFinanciero, inicioMesFinanciero } from "@/lib/mesFinanciero";
 import { formatMoneda, formatPorcentaje } from "@/lib/formato";
 import { rentabilidadPonderada } from "@/lib/inversiones";
 import { valorInmueblesEnMes, valorTuParte } from "@/lib/inmuebles";
@@ -89,6 +89,12 @@ export default async function PlanificadorPage({
     ? await obtenerOpcionesMesFinanciero(supabase, config)
     : { activo: false, diaCorte: 25, anclas: [] };
   const mesDeFecha = (fecha: string) => mesDe(fecha, opcionesMes);
+  // Los previstos semanales cuentan las semanas del periodo (de nómina a nómina), no las del
+  // mes natural.
+  const rangoDeMes: RangoDeMes = (year, month) => ({
+    desde: inicioMesFinanciero(year, month, opcionesMes),
+    hasta: finMesFinanciero(year, month, opcionesMes),
+  });
   const finDeMes = (year: number, month: number) => finMesFinanciero(year, month, opcionesMes);
   const mesActualLabel = mesDeFecha(hoy);
   const mesEnCurso = { year: Number(mesActualLabel.slice(0, 4)), month: Number(mesActualLabel.slice(5, 7)) };
@@ -175,7 +181,7 @@ export default async function PlanificadorPage({
 
   // Manuales más automáticas (lib/conciliacionAutomatica.ts): un previsto que ya llegó de
   // verdad no se vuelve a contar como pendiente aunque nadie lo haya vinculado a mano.
-  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha);
+  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha, rangoDeMes);
   const periodosConciliados = construirPeriodosConciliados(conciliaciones, mesDeFecha);
   // Por OCURRENCIAS, no por mes: los previstos semanales (las aportaciones a inversión)
   // no deben darse por cumplidos enteros al conciliar una sola semana.
@@ -215,6 +221,7 @@ export default async function PlanificadorPage({
     esCategoriaInversion,
     conciliacionesPorMes,
     categoriasConMovimiento,
+    rangoDe: rangoDeMes,
     rentabilidadAnualAsumidaInversion: rentabilidadAsumida,
   });
 

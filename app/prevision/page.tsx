@@ -14,12 +14,13 @@ import {
   previstoAplicaEnMes,
   previstoYaMaterializadoEnMes,
   type MovimientoPrevisto,
+  type RangoDeMes,
 } from "@/lib/prevision";
 import { calcularInteresesPrevistos } from "@/lib/intereses";
 import { mapaMediaPorCategoria, type MovimientoHistorico } from "@/lib/deteccionPatrones";
 import { desvincularMovimientoPrevisto, vincularMovimientoPrevisto } from "./actions";
 import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
-import { mesDe } from "@/lib/mesFinanciero";
+import { mesDe, inicioMesFinanciero, finMesFinanciero } from "@/lib/mesFinanciero";
 import { formatMoneda } from "@/lib/formato";
 import { filtrarMovimientosPorCuentasSeleccionadas, resolverCuentasSeleccionadas } from "@/lib/informes";
 import { SelectorCuentas } from "@/components/SelectorCuentas";
@@ -120,9 +121,15 @@ export default async function PrevisionPage({
     ? await obtenerOpcionesMesFinanciero(supabase, config)
     : { activo: false, diaCorte: 25, anclas: [] };
   const mesDeFecha = (fecha: string) => mesDe(fecha, opcionesMes);
+  // Los previstos semanales cuentan las semanas del periodo (de nómina a nómina), no las del
+  // mes natural.
+  const rangoDeMes: RangoDeMes = (year, month) => ({
+    desde: inicioMesFinanciero(year, month, opcionesMes),
+    hasta: finMesFinanciero(year, month, opcionesMes),
+  });
   const mesActualLabel = mesDeFecha(new Date().toISOString().slice(0, 10));
   // Manuales más automáticas (lib/conciliacionAutomatica.ts).
-  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha);
+  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha, rangoDeMes);
   const mesEnCurso = { year: Number(mesActualLabel.slice(0, 4)), month: Number(mesActualLabel.slice(5, 7)) };
 
   // Los movimientos del mes financiero en curso, en dos versiones:
@@ -168,6 +175,7 @@ export default async function PrevisionPage({
       const n = ocurrenciasPendientesEnMes(p, mes.year, mes.month, {
         conciliacionesPorMes,
         categoriasConMovimiento,
+        rangoDe: rangoDeMes,
       });
       if (n > 0) pendientes.set(p.id, n);
     }

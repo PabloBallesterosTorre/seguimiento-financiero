@@ -11,6 +11,7 @@ import {
   generarMesesHaciaAtras,
   type MovimientoPrevisto,
   type CategoriaInfo,
+  type RangoDeMes,
 } from "@/lib/prevision";
 import {
   apuntesPendientesDelMes,
@@ -111,6 +112,12 @@ export default async function InformesPage({
     ? await obtenerOpcionesMesFinanciero(supabase, config)
     : { activo: false, diaCorte: 25, anclas: [] };
   const mesDeFecha = (fecha: string) => mesDe(fecha, opcionesMes);
+  // Los previstos semanales cuentan las semanas del periodo (de nómina a nómina), no las del
+  // mes natural.
+  const rangoDeMes: RangoDeMes = (year, month) => ({
+    desde: inicioMesFinanciero(year, month, opcionesMes),
+    hasta: finMesFinanciero(year, month, opcionesMes),
+  });
   const finDeMes = (year: number, month: number) => finMesFinanciero(year, month, opcionesMes);
   const mesActualLabel = mesDeFecha(hoy);
   // El mes financiero en curso puede ir por delante del natural: a partir del día en que
@@ -206,7 +213,7 @@ export default async function InformesPage({
 
   // Manuales más automáticas (lib/conciliacionAutomatica.ts): un previsto que ya llegó de
   // verdad no se vuelve a contar como pendiente aunque nadie lo haya vinculado a mano.
-  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha);
+  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha, rangoDeMes);
   const periodosConciliados = construirPeriodosConciliados(conciliaciones, mesDeFecha);
   // Por OCURRENCIAS, no por mes: los previstos semanales (las aportaciones a inversión)
   // no deben darse por cumplidos enteros al conciliar una sola semana.
@@ -313,6 +320,7 @@ export default async function InformesPage({
       apuntesPendientesDelMes(previstos, mesActualYear, mesActualMonth, {
         conciliacionesPorMes,
         categoriasConMovimiento,
+        rangoDe: rangoDeMes,
         mediaPorCategoria,
       }),
       bloqueDe,
@@ -334,6 +342,7 @@ export default async function InformesPage({
     const pendientes = apuntesPendientesDelMes(previstos, mesActualYear, mesActualMonth, {
       conciliacionesPorMes,
       categoriasConMovimiento,
+      rangoDe: rangoDeMes,
       mediaPorCategoria,
     });
     // Saldos netos por categoría en todo el periodo: el cierre se calcula con lo real y lo

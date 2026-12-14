@@ -5,6 +5,7 @@ import {
   previstoAplicaEnMes,
   previstoYaMaterializadoEnMes,
   type MovimientoPrevisto,
+  type RangoDeMes,
 } from "./prevision";
 import { simularConProgramadas, type TipoReduccion } from "./amortizacion";
 
@@ -67,6 +68,7 @@ export function construirProyeccionPatrimonio(params: {
   // quien decide cuánto de cada previsto queda por ocurrir.
   conciliacionesPorMes?: Map<string, number>;
   categoriasConMovimiento?: ReadonlySet<string>;
+  rangoDe?: RangoDeMes;
   rentabilidadAnualAsumidaInversion?: number | null;
 }): PuntoProyeccion[] {
   const {
@@ -82,6 +84,7 @@ export function construirProyeccionPatrimonio(params: {
     mediaPorCategoria = new Map(),
     conciliacionesPorMes = new Map(),
     categoriasConMovimiento = new Set<string>(),
+    rangoDe,
     rentabilidadAnualAsumidaInversion = null,
   } = params;
   const tasaMensualInversion = rentabilidadAnualAsumidaInversion
@@ -118,6 +121,7 @@ export function construirProyeccionPatrimonio(params: {
       const ocurrencias = ocurrenciasPendientesEnMes(p, mes.year, mes.month, {
         conciliacionesPorMes,
         categoriasConMovimiento,
+        rangoDe,
       });
       if (ocurrencias === 0) continue;
 
