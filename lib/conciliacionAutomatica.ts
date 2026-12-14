@@ -30,6 +30,7 @@ import {
   ocurrenciasEnMes,
   previstosCoincidentes,
   type MovimientoPrevisto,
+  type RangoDeMes,
 } from "@/lib/prevision";
 
 export type MovimientoConciliable = {
@@ -58,6 +59,8 @@ export function conciliacionesAutomaticas(
     mesDe?: (fecha: string) => string;
     categoriaEfectiva?: (id: string) => string;
     esCategoriaInversion?: (id: string | null) => boolean;
+    // Periodo de cada mes para los semanales (el mes financiero); sin él, el mes natural.
+    rangoDe?: RangoDeMes;
   } = {}
 ): ConciliacionAutomatica[] {
   const mesDe = opciones.mesDe ?? ((f: string) => f.slice(0, 7));
@@ -76,7 +79,7 @@ export function conciliacionesAutomaticas(
   const libres = (p: MovimientoPrevisto, mes: string) => {
     const year = Number(mes.slice(0, 4));
     const month = Number(mes.slice(5, 7));
-    return ocurrenciasEnMes(p, year, month) - (ocupadas.get(`${p.id}:${mes}`) ?? 0);
+    return ocurrenciasEnMes(p, year, month, opciones.rangoDe) - (ocupadas.get(`${p.id}:${mes}`) ?? 0);
   };
   const asignar = (p: MovimientoPrevisto, m: MovimientoConciliable, mes: string) => {
     usados.add(m.id);

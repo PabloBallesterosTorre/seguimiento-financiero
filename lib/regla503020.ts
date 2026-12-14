@@ -10,6 +10,7 @@ import {
   importeEfectivoPrevisto,
   ocurrenciasPendientesEnMes,
   type MovimientoPrevisto,
+  type RangoDeMes,
 } from "./prevision";
 
 export type Bloque = "ingreso" | "necesario" | "capricho";
@@ -125,6 +126,7 @@ export function apuntesPendientesDelMes(
     conciliacionesPorMes?: Map<string, number>;
     categoriasConMovimiento?: ReadonlySet<string>;
     mediaPorCategoria?: Map<string, number>;
+    rangoDe?: RangoDeMes;
   } = {}
 ): ApunteReparto[] {
   const { mediaPorCategoria = new Map(), ...pendientes } = opciones;

@@ -106,31 +106,48 @@ export function importeEfectivoPrevisto(
   return importeEstimado(p);
 }
 
-// Nº de ocurrencias semanales (cada 7 días desde fechaInicio) que caen dentro del mes
-// (year, month) indicado, sin contar las posteriores a fechaFin si la hay. A diferencia
-// del resto de periodicidades (una vez cada N meses), semanal puede dar varias
-// ocurrencias en un mismo mes (normalmente 4, a veces 5).
-function contarOcurrenciasSemanales(fechaInicio: Date, fechaFin: Date | null, year: number, month: number): number {
-  const primerDiaMes = new Date(year, month - 1, 1);
-  const ultimoDiaMes = new Date(year, month, 0);
-  const inicioEfectivo = fechaInicio > primerDiaMes ? fechaInicio : primerDiaMes;
-
+// Nº de ocurrencias semanales (cada 7 días desde fechaInicio) que caen entre `desde` y
+// `hasta` (inclusive), sin contar las posteriores a fechaFin si la hay. A diferencia del
+// resto de periodicidades (una vez cada N meses), semanal puede dar varias ocurrencias en
+// un mismo mes (normalmente 4, a veces 5).
+function fechasSemanales(fechaInicio: Date, fechaFin: Date | null, desde: Date, hasta: Date): Date[] {
+  const inicioEfectivo = fechaInicio > desde ? fechaInicio : desde;
   const diasDesdeInicio = Math.round((inicioEfectivo.getTime() - fechaInicio.getTime()) / 86400000);
   const resto = ((diasDesdeInicio % 7) + 7) % 7;
-  const primeraOcurrencia = new Date(inicioEfectivo);
-  if (resto !== 0) primeraOcurrencia.setDate(primeraOcurrencia.getDate() + (7 - resto));
+  const cursor = new Date(inicioEfectivo);
+  if (resto !== 0) cursor.setDate(cursor.getDate() + (7 - resto));
 
-  let ocurrencias = 0;
-  const cursor = new Date(primeraOcurrencia);
-  while (cursor <= ultimoDiaMes) {
-    if (!fechaFin || cursor <= fechaFin) ocurrencias++;
+  const fechas: Date[] = [];
+  while (cursor <= hasta) {
+    if (!fechaFin || cursor <= fechaFin) fechas.push(new Date(cursor));
     cursor.setDate(cursor.getDate() + 7);
   }
-  return ocurrencias;
+  return fechas;
+}
+
+// Días (AAAA-MM-DD, inclusive) que abarca un mes. Sin él, el mes natural. Con el mes
+// financiero activo se pasa el periodo de nómina a nómina: un previsto semanal se cumple
+// las semanas que caen en el periodo, no las del mes natural (con el mes del 26-11 al
+// 24-12, el miércoles 30-12 es del periodo siguiente, y contarlo aquí sumaba una quinta
+// aportación que nunca iba a llegar en este mes).
+export type RangoDeMes = (year: number, month: number) => { desde: string; hasta: string };
+
+function rangoSemanal(year: number, month: number, rangoDe?: RangoDeMes): { desde: Date; hasta: Date } {
+  if (!rangoDe) return { desde: new Date(year, month - 1, 1), hasta: new Date(year, month, 0) };
+  const r = rangoDe(year, month);
+  return { desde: new Date(`${r.desde}T00:00:00`), hasta: new Date(`${r.hasta}T00:00:00`) };
+}
+
+function semanalesDelMes(p: MovimientoPrevisto, year: number, month: number, rangoDe?: RangoDeMes): Date[] {
+  if (!p.fecha_inicio) return [];
+  const inicio = new Date(`${p.fecha_inicio}T00:00:00`);
+  const fin = p.fecha_fin ? new Date(`${p.fecha_fin}T00:00:00`) : null;
+  const { desde, hasta } = rangoSemanal(year, month, rangoDe);
+  return fechasSemanales(inicio, fin, desde, hasta);
 }
 
 // ¿Aplica este movimiento previsto al mes (year, month 1-12) indicado?
-export function previstoAplicaEnMes(p: MovimientoPrevisto, year: number, month: number): boolean {
+export function previstoAplicaEnMes(p: MovimientoPrevisto, year: number, month: number, rangoDe?: RangoDeMes): boolean {
   if (p.estado !== "activo") return false;
 
   if (p.tipo_recurrencia === "unica_vez") {
@@ -140,6 +157,9 @@ export function previstoAplicaEnMes(p: MovimientoPrevisto, year: number, month: 
   }
 
   if (!p.fecha_inicio) return false;
+  // Semanal: decide el día exacto de cada ocurrencia, no el mes de inicio y fin (con el mes
+  // financiero, un semanal que empieza el 28-11 ya cae en el mes de diciembre).
+  if (p.periodicidad === "semanal") return semanalesDelMes(p, year, month, rangoDe).length > 0;
   const inicio = new Date(`${p.fecha_inicio}T00:00:00`);
   const inicioYM = inicio.getFullYear() * 12 + inicio.getMonth();
   const actualYM = year * 12 + (month - 1);
@@ -151,10 +171,6 @@ export function previstoAplicaEnMes(p: MovimientoPrevisto, year: number, month: 
     if (actualYM > finYM) return false;
   }
 
-  if (p.periodicidad === "semanal") {
-    const fin = p.fecha_fin ? new Date(`${p.fecha_fin}T00:00:00`) : null;
-    return contarOcurrenciasSemanales(inicio, fin, year, month) > 0;
-  }
   if (p.periodicidad === "mensual") return true;
   if (p.periodicidad === "bimensual") return (actualYM - inicioYM) % 2 === 0;
   if (p.periodicidad === "trimestral") return (actualYM - inicioYM) % 3 === 0;
@@ -169,13 +185,10 @@ export function previstoAplicaEnMes(p: MovimientoPrevisto, year: number, month: 
 // única ocurrencia cae o no en el mes); semanal puede dar varias, y el importe
 // introducido se entiende como el de UNA semana, así que hay que multiplicarlo por
 // esta cantidad para obtener el total del mes.
-export function ocurrenciasEnMes(p: MovimientoPrevisto, year: number, month: number): number {
-  if (!previstoAplicaEnMes(p, year, month)) return 0;
-  if (p.periodicidad !== "semanal" || !p.fecha_inicio) return 1;
-
-  const inicio = new Date(`${p.fecha_inicio}T00:00:00`);
-  const fin = p.fecha_fin ? new Date(`${p.fecha_fin}T00:00:00`) : null;
-  return contarOcurrenciasSemanales(inicio, fin, year, month);
+export function ocurrenciasEnMes(p: MovimientoPrevisto, year: number, month: number, rangoDe?: RangoDeMes): number {
+  if (!previstoAplicaEnMes(p, year, month, rangoDe)) return 0;
+  if (p.tipo_recurrencia === "unica_vez" || p.periodicidad !== "semanal") return 1;
+  return semanalesDelMes(p, year, month, rangoDe).length;
 }
 
 // ¿Ya se materializó este previsto para el mes (year, month) indicado? Es decir, ¿existe
@@ -449,11 +462,13 @@ export function ocurrenciasPendientesEnMes(
     // suya), y uno puesto sobre "Restaurantes" solo lo apaga el gasto en Restaurantes.
     // Resolver los dos lados al padre haría lo segundo imposible.
     categoriasConMovimiento?: ReadonlySet<string>;
+    // Periodo de cada mes para los semanales (el mes financiero). Sin él, el mes natural.
+    rangoDe?: RangoDeMes;
   } = {}
 ): number {
-  const { conciliacionesPorMes = new Map(), categoriasConMovimiento = new Set<string>() } = opciones;
+  const { conciliacionesPorMes = new Map(), categoriasConMovimiento = new Set<string>(), rangoDe } = opciones;
 
-  const total = ocurrenciasEnMes(p, year, month);
+  const total = ocurrenciasEnMes(p, year, month, rangoDe);
   if (total === 0) return 0;
 
   const mesClave = `${year}-${String(month).padStart(2, "0")}`;
@@ -512,20 +527,7 @@ export function fechasPrevistoEnMes(p: MovimientoPrevisto, year: number, month: 
   const inicio = new Date(`${p.fecha_inicio}T00:00:00`);
   const ultimoDia = new Date(year, month, 0).getDate();
 
-  if (p.periodicidad === "semanal") {
-    const primerDiaMes = new Date(year, month - 1, 1);
-    const desde = inicio > primerDiaMes ? inicio : primerDiaMes;
-    const dias = Math.round((desde.getTime() - inicio.getTime()) / 86400000);
-    const resto = ((dias % 7) + 7) % 7;
-    const cursor = new Date(desde);
-    if (resto !== 0) cursor.setDate(cursor.getDate() + (7 - resto));
-    const fechas: string[] = [];
-    while (fechas.length < n) {
-      fechas.push(isoLocal(cursor));
-      cursor.setDate(cursor.getDate() + 7);
-    }
-    return fechas;
-  }
+  if (p.periodicidad === "semanal") return semanalesDelMes(p, year, month).map(isoLocal);
 
   const dia = Math.min(inicio.getDate(), ultimoDia);
   return [`${year}-${String(month).padStart(2, "0")}-${String(dia).padStart(2, "0")}`];

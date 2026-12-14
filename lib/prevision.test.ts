@@ -156,6 +156,27 @@ describe("ocurrenciasEnMes", () => {
     const p = previsto({ periodicidad: "semanal", fecha_inicio: "2026-01-05" });
     expect(ocurrenciasEnMes(p, 2025, 12)).toBe(0);
   });
+
+  it("con el mes financiero, semanal cuenta las semanas del periodo y no las del mes natural", () => {
+    // Miércoles desde el 07-01-2026. Diciembre natural tiene 5 (2, 9, 16, 23 y 30); el
+    // periodo del 26-11 al 24-12 tiene 4 (2, 9, 16 y 23): el 30-12 es del periodo siguiente.
+    const p = previsto({ periodicidad: "semanal", fecha_inicio: "2026-01-07" });
+    const rangoDe = (year: number, month: number) =>
+      year === 2026 && month === 12
+        ? { desde: "2026-11-26", hasta: "2026-12-24" }
+        : { desde: "2026-12-25", hasta: "2027-01-25" };
+    expect(ocurrenciasEnMes(p, 2026, 12)).toBe(5);
+    expect(ocurrenciasEnMes(p, 2026, 12, rangoDe)).toBe(4);
+    expect(ocurrenciasEnMes(p, 2027, 1, rangoDe)).toBe(4); // 30-12, 6, 13 y 20-01
+    expect(ocurrenciasPendientesEnMes(p, 2026, 12, { rangoDe })).toBe(4);
+  });
+
+  it("con el mes financiero, un semanal que empieza a final de mes ya cuenta en el periodo siguiente", () => {
+    const p = previsto({ periodicidad: "semanal", fecha_inicio: "2026-11-28" });
+    const rangoDe = () => ({ desde: "2026-11-26", hasta: "2026-12-24" });
+    expect(previstoAplicaEnMes(p, 2026, 12, rangoDe)).toBe(true);
+    expect(ocurrenciasEnMes(p, 2026, 12, rangoDe)).toBe(4);
+  });
 });
 
 describe("previstosCoincidentes (conciliación al importar)", () => {

@@ -1,6 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
-import type { MovimientoPrevisto } from "@/lib/prevision";
+import type { MovimientoPrevisto, RangoDeMes } from "@/lib/prevision";
 import { conciliacionesAutomaticas } from "@/lib/conciliacionAutomatica";
 
 type Cliente = Awaited<ReturnType<typeof createClient>>;
@@ -20,7 +20,8 @@ export type ConciliacionConOrigen = {
 export async function leerConciliaciones(
   supabase: Cliente,
   previstos: MovimientoPrevisto[],
-  mesDe: (fecha: string) => string = (f) => f.slice(0, 7)
+  mesDe: (fecha: string) => string = (f) => f.slice(0, 7),
+  rangoDe?: RangoDeMes
 ): Promise<ConciliacionConOrigen[]> {
   const desde = new Date();
   desde.setMonth(desde.getMonth() - 13, 1);
@@ -57,6 +58,7 @@ export async function leerConciliaciones(
     lista,
     {
       mesDe,
+      rangoDe,
       categoriaEfectiva: (id) => padre.get(id) ?? id,
       esCategoriaInversion: (id) => (id ? inversion.has(id) || inversion.has(padre.get(id) ?? "") : false),
     }
