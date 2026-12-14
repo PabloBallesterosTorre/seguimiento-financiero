@@ -57,22 +57,47 @@ describe("conciliacionesAutomaticas", () => {
     expect(r.map((c) => `${c.previsto_id}:${c.movimiento_real_id}`)).toEqual(["nomina:m1", "extra:m2"]);
   });
 
-  it("no concilia si el importe no se parece, si es de otra cuenta o si ya hay una manual", () => {
+  it("no concilia si el importe no se parece o si ya hay una manual", () => {
     expect(
       conciliacionesAutomaticas([nomina], [mov({ id: "m1", fecha: "2026-12-01", importe: 500, categoria_id: "cat-nomina" })], [])
     ).toEqual([]);
     expect(
       conciliacionesAutomaticas(
         [nomina],
-        [mov({ id: "m1", fecha: "2026-12-01", importe: 2200, categoria_id: "cat-nomina", cuenta_id: "comun" })],
-        []
-      )
-    ).toEqual([]);
-    expect(
-      conciliacionesAutomaticas(
-        [nomina],
         [mov({ id: "m1", fecha: "2026-12-01", importe: 2200, categoria_id: "cat-nomina" })],
         [{ previsto_id: "nomina", periodo: "2026-12-01", movimiento_real_id: "otro" }]
+      )
+    ).toEqual([]);
+  });
+
+  it("un pago categorizado desde otra cuenta cumple (hipoteca de Marta desde Trade Republic)", () => {
+    const hipoteca = previsto({ id: "hip", categoria_id: "cat-hip", importe_estimado: 363 });
+    const r = conciliacionesAutomaticas(
+      [hipoteca],
+      [mov({ id: "m1", fecha: "2026-12-11", importe: -363, categoria_id: "cat-hip", cuenta_id: "trade" })],
+      []
+    );
+    expect(r.map((c) => c.movimiento_real_id)).toEqual(["m1"]);
+  });
+
+  it("con dos previstos iguales, prefiere el de la cuenta del movimiento", () => {
+    const enPersonal = previsto({ id: "p1", categoria_id: "cat-x", importe_estimado: 100 });
+    const enComun = previsto({ id: "p2", categoria_id: "cat-x", importe_estimado: 100, cuenta_id: "comun" });
+    const r = conciliacionesAutomaticas(
+      [enPersonal, enComun],
+      [mov({ id: "m1", fecha: "2026-12-05", importe: -100, categoria_id: "cat-x", cuenta_id: "comun" })],
+      []
+    );
+    expect(r.map((c) => c.previsto_id)).toEqual(["p2"]);
+  });
+
+  it("una ejecución del bróker sin categoría de otra cuenta no cumple", () => {
+    expect(
+      conciliacionesAutomaticas(
+        [vanguard[0]],
+        [mov({ id: "a1", fecha: "2026-12-02", importe: -50, tipo: "inversion", cuenta_id: "otra" })],
+        [],
+        opciones
       )
     ).toEqual([]);
   });
