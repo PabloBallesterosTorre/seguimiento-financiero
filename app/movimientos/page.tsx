@@ -309,6 +309,12 @@ export default async function MovimientosPage({
             >
               Importar CSV
             </Link>
+            <Link
+              href="/movimientos/excel"
+              className="rounded-btn border border-border-strong bg-surface px-[18px] py-2.5 text-sm font-semibold text-ink-secondary hover:bg-chip"
+            >
+              Revisar en Excel
+            </Link>
             <NuevoTraspaso cuentas={cuentas ?? []} categorias={categoriasOrdenadas} action={crearTraspaso} hoy={hoy} />
             {hayCuentas && (
               <NuevoMovimiento
