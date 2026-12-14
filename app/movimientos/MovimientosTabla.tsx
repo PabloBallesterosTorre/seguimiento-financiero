@@ -232,6 +232,16 @@ function FilaMovimiento({
             {Number(mov.importe) < 0 ? "Aportación" : "Rescate"}
           </span>
         )}
+        {/* Glosario v2, mejora 6: el tipo de cada movimiento, también en ingresos y gastos. */}
+        {(mov.tipo === "ingreso" || mov.tipo === "gasto") && (
+          <span
+            className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
+              mov.tipo === "ingreso" ? "bg-success/10 text-success" : "bg-chip text-ink-tertiary"
+            }`}
+          >
+            {mov.tipo === "ingreso" ? "Ingreso" : "Gasto"}
+          </span>
+        )}
       </td>
       <td className="px-4 py-3.5">
         {/* Glosario: los traspasos y las aportaciones/rescates de inversión no se
