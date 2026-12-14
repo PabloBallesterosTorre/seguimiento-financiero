@@ -130,6 +130,15 @@ Esta es la finalidad que manda sobre cualquier otro detalle de la previsión: to
 
 **"Todo" = patrimonio** (confirmado por Pablo): "cuánto de todo" es el **patrimonio de la v1**: líquido, inversión y activos menos deuda (punto 11 de la v1).
 
+**Lo que Pablo quiere ver en la previsión** (palabras de Pablo, 14-12-2026): **cómo se le plantea el futuro de su dinero**: cuánto dinero va a tener el mes que viene, el siguiente y así **hasta 30 años**. Concretamente:
+- **El líquido**, mes a mes.
+- **Lo invertido**: el cálculo es **con el valor de hoy, sumándole lo recurrente (si la aportación es recurrente) y la rentabilidad anual esperada.**
+- **Cómo va bajando la deuda.**
+- **Cómo va subiendo el patrimonio.**
+**Regla aclarada por Pablo — la hipoteca de Marta** (14-12-2026): **la hipoteca de Marta es de Marta y a Pablo no le aplica como deuda.** Para Pablo **solo cuenta como un gasto** (la categoría "Pago Hipoteca Marta"). Por tanto **no es una deuda suya** (no baja la deuda ni entra en el patrimonio) y en la previsión **se trata como cualquier otro gasto**, con la media y sin plan de amortización.
+
+Esto no es una mejora nueva: es lo que ya definen las reglas de abajo (tabla o gráfica, con o sin deuda, vistas personal/conjunta/total). Los activos (el piso) entran en el patrimonio por las reglas de la mejora 4.
+
 **Regla aclarada por Pablo — alcance**: **la previsión llega a 30 años.**
 
 **Regla aclarada por Pablo — cómo se muestra**: la previsión **tiene que ser una tabla y/o una gráfica.** Además, **se puede agrupar por mes, pero si el usuario la contrae se ve solo por años.** Es decir, la vista normal es por años y se puede desplegar cada año para ver sus meses. Así se llega a cualquier mes concreto, como su ejemplo de marzo de 2028, desplegando 2028. La pantalla queda para la fase final.
@@ -154,6 +163,12 @@ Lo que se asigna a cada vista:
 **Regla aclarada por Pablo — cómo se calcula**: **con el histórico hay que hacer una media.** Su ejemplo: ahora, en diciembre, ya se tiene **el cierre del año 2026 e incluso más datos**, y **con eso hay que hacer un cálculo para la previsión del futuro.** Es decir, la previsión de ingresos y gastos se construye **a partir de lo que ha pasado en el histórico real.**
 
 **Regla aclarada por Pablo — periodo de la media**: **la media se hace con los últimos 12 meses.**
+
+**Regla aclarada por Pablo — ventana de la media que va creciendo** (decisión de Pablo, 14-12-2026): los datos fiables empiezan en septiembre de 2026 (antes hay meses sin movimientos o con muchos sin categoría). **La media empieza a contar desde el 28 de agosto de 2026** (decisión de Pablo, 14-12-2026): es la fecha de la nómina de agosto, y por tanto **el primer mes de la media es el que va del 28 de agosto al 28 de septiembre**. Los movimientos de esos días (28 a 31 de agosto) están todos categorizados. **La media se hace desde esa fecha, y cada mes que pasa se añade un mes más** a la media, de modo que los datos son cada vez más fiables. **Cuando hay 12 meses, la media sigue con los últimos 12 meses**, como antes. Es decir: hasta tener 12 meses, la media usa todos los meses completos desde la fecha de inicio; a partir de ahí, solo los últimos 12.
+- **Los meses son de nómina a nómina** (decisión de Pablo), **sin contar las pagas extras**: la paga extra no marca el comienzo ni el final de un mes.
+- **La fecha de inicio no es editable** (decisión de Pablo, 14-12-2026): **la media no usa nunca meses anteriores al de la nómina del 28 de agosto de 2026.** A partir de ahí coge los meses de nómina a nómina completos que haya, **hasta un máximo de 12**. **Cuando hay más de 12, deja fuera el más antiguo** (primero el del 28 de agosto, luego el siguiente...), y así cada mes. Pablo: "lo que tiene que ir haciendo es cogiendo las últimas doce nóminas hasta el 28 de agosto, si hay más pasará al siguiente mes, y así cada mes".
+- **Solo cuentan meses completos**: el mes en curso no entra hasta que termina (propuesta de Claude, por confirmar).
+- **Las medias usan los saldos netos por categoría y subcategoría** de cada mes (regla de la mejora 5).
 
 **Regla aclarada por Pablo — importes que cambian**: **la media de los últimos 12 meses basta.** Si una partida cambia (por ejemplo una subida de nómina), no hace falta ningún mecanismo aparte: lo recoge la media.
 
@@ -201,6 +216,8 @@ La regla que propone Pablo para distinguirlas, **aceptada por él con el ajuste 
 - **Activos**: comprobar qué campos tiene hoy la ficha del activo (punto 12 de la v1) y dejar **dos campos: valor de adquisición y valor actual**, este último editable a mano. Si hoy solo existe uno, añadir el otro y listar para Pablo los activos reales a los que les falte alguno, sin inventar importes. En esta versión la previsión usa solo el valor actual y lo mantiene fijo. Una deuda ligada al activo baja según su plan de amortización.
 - **Apuntes futuros**: permitir al usuario apuntar ingresos y gastos futuros concretos (fecha, importe, categoría y **cuenta**, obligatoria como en cualquier movimiento) que entran en la previsión, desde un botón de añadir en la pantalla de la previsión. Comprobar si ya existe algo parecido en las tandas anteriores (previsiones de ingresos y gastos) y reutilizarlo. Proponer qué pasa con el apunte cuando llega el movimiento real, para no contarlo dos veces. Al llevar cuenta, le valen las mismas reglas que a cualquier movimiento, incluida la de la mejora 2: una cuenta cerrada no admite apuntes con fecha posterior a su cierre.
 - **Marca "no se repite"**: permitir al usuario marcar una partida como "no se repite" y que quede excluida de la previsión, **en los dos niveles: el movimiento concreto y la categoría entera**, con la regla de que el movimiento manda sobre la categoría y la marca del movimiento con tres valores (como su categoría, no se repite, sí se repite). La categoría se marca en su ficha, el movimiento en su ficha o fila, y la pantalla de la previsión lista lo marcado y apuntado para poder quitarlo. Solo afecta a lo que se proyecta hacia el futuro: no borra ni cambia el movimiento real ni sus informes pasados. La marca debe poder quitarse (volviendo a "como su categoría"). El interruptor de la ficha y de la fila del movimiento es parte de la base; la pantalla de la previsión y su lista quedan para la fase final.
+- **Ventana de la media que crece desde el 28 de agosto de 2026**: calcular la media de cada categoría y subcategoría con los meses completos desde esa fecha y, al llegar a 12 meses, con los últimos 12. Los meses son de nómina a nómina, sin contar las pagas extras (la paga extra tiene su propia categoría). Con la fecha de inicio del 28 de agosto de 2026, hoy hay 3 meses completos: 28 ago–28 sep, 29 sep–27 oct y 28 oct–25 nov. Comprobar cómo se define hoy en la app el mes de nómina a nómina (el reparto de diciembre va del 26 de noviembre al 24 de diciembre) y reutilizarlo. No usar datos anteriores al 28 de agosto de 2026 en la media. Los datos anteriores no se borran ni se tocan.
+- **Datos de la cobertura (comprobados el 14-12-2026)**: de diciembre de 2025 a marzo de 2026 no hay movimientos; abril tiene 3; de mayo a agosto hay entre 29 y 76 movimientos sin categoría cada mes; de septiembre a noviembre todos tienen categoría. Ningún movimiento de los últimos 12 meses lleva subcategoría, así que el neto por subcategoría hoy sale a cero y todo queda al nivel de categoría.
 - **Horizonte de 30 años**: la previsión debe poder calcularse hasta 30 años vista. Comprobar que las cuotas de las deudas (plan de amortización), los intereses de las cuentas remuneradas y el valor de las inversiones se pueden calcular para todo ese plazo sin errores ni rendimiento excesivo. Si una deuda termina antes, sus cuotas dejan de aparecer.
 - **Con y sin deuda, y vistas personal, conjunta y total**: dejar el cálculo preparado para obtener la previsión con y sin deuda y para las tres vistas (solo lo personal, solo lo conjunto y el total, que es la suma de las dos). Comprobar que la ficha de la cuenta tiene el selector Personal / Conjunta (punto 7 de la v1) y **añadir el mismo selector propio a la deuda, a la inversión y al activo**, además de su cuenta.
 - **Los selectores deben coincidir**: si el selector de una deuda, inversión o activo no coincide con el de su cuenta, **dar error**, tanto en la interfaz como en la base de datos. Pensar también en el sentido contrario: al cambiar el selector de una cuenta que ya tiene deuda, inversión o activos, bloquear el cambio mientras no coincidan (y avisar de por qué), en vez de dejar datos incoherentes.
@@ -289,11 +306,86 @@ La regla que propone Pablo para distinguirlas, **aceptada por él con el ajuste 
 **Para Claude Code**:
 - **No implementar esta mejora todavía.** Está recogida para no perderla y falta cerrar lo que figura en "Pendiente de Pablo". Si Code la ve antes de que se cierre, solo debe comprobar y describir a Pablo, sin cambiar nada: (1) **si hoy existe algún reparto por porcentajes tipo 50-30-20 puesto por defecto, dónde está, qué apartados y qué porcentajes tiene y cómo se llaman** (Pablo dice que existe y yo no lo encuentro en los documentos); (2) si existe algo parecido a metas, huchas o listas de compras; (3) cómo es hoy Configuración de Perfil y qué usa hoy el objetivo de ahorro (incluido el interruptor `incluir_inversion_en_ahorro`); (4) cómo se guardan hoy los atributos de la ficha de una cuenta, para saber dónde iría el selector de "caprichos"; (5) si hoy las categorías tienen algún campo parecido a un apartado o tipo de gasto (necesidades, deseos, ahorro); (6) **cómo se categorizan hoy los movimientos importados de las inversiones**: si ya llevan una categoría de inversión y si esa categoría se distingue de las de gasto e ingreso.
 - **Saldos netos por categoría y subcategoría** (decisión de Pablo, 14-12-2026): calcular el reparto, los apartados y la base de ingresos con el neto de cada categoría y de cada subcategoría en el periodo, y no con los ingresos y gastos en bruto. Neto positivo es ingreso y neto negativo es gasto. Comprobar si la pantalla de reparto de hoy usa importes brutos y listar las categorías sin apartado. Comprobar si el tipo ingreso/gasto de la categoría (y el valor "ingreso" del campo `bloque`) se puede quitar sin romper nada y **describirlo a Pablo antes de quitarlo**. No cambiar los datos reales por su cuenta (reglas de la v1).
+- **Fallo a comprobar en la previsión de ingresos del periodo** (visto el 14-12-2026 en la pantalla de reparto de diciembre): la previsión al cierre mostraba 10.941,62 € de ingresos cuando los reales eran 6.771,20 € (nómina del 26 de noviembre, paga extra del 14 de diciembre, alquiler del 11 de diciembre, dietas e intereses). La diferencia, unos 4.170 €, parece venir de los **movimientos previstos activos** (tabla `movimientos_previstos`), que a esa fecha incluían: una Paga Extra de 2.350 € con fecha esperada el 15 de diciembre (el movimiento real llegó el 14 y no se dio por cumplida), un Alquiler de 1.800 € con fecha esperada el día 5 de cada mes (el real llegó el 11) y una Nómina de 2.238,24 € de finales de mes. **Pablo dice que la nómina de finales de diciembre pertenece a enero**, es decir, al periodo siguiente (los periodos van de nómina a nómina). Code debe comprobar: (1) si un previsto se da por cumplido cuando el movimiento real llega cerca de su fecha esperada, con un margen de varios días y no solo en la fecha exacta; (2) que los previstos ya cumplidos no sigan sumando como ingreso pendiente; (3) que la nómina de finales de mes cuente en el periodo siguiente; (4) de dónde sale exactamente la cifra de 10.941,62 €. No corregir datos reales por su cuenta (reglas de la v1).
 - Para cuando se implemente, lo que ya está decidido y Code debe tener presente: ninguna cuenta existente se marca como caprichos por su cuenta y la app no crea cuentas de caprichos; se pueden marcar varias; el desmarcado lleva siempre aviso; el porcentaje fija un objetivo mensual de caprichos, uno por vista, calculado con la media de los últimos 12 meses de la previsión y que se comprueba contra el total de los traspasos reales hacia las cuentas de caprichos de esa vista (cumplido o no), sin sugerir reparto por cuenta y empezando cada mes de cero; cuentan los traspasos de fuera hacia caprichos, los de dentro de caprichos no aportan y los que salen restan; el fondo es la suma de las cuentas marcadas, por vista (Personal con Personal, Conjunta con Conjunta); cada meta lleva su selector Personal / Conjunta y un precio editable hasta que se compra, sin condiciones extra; una meta se aprueba cuando el fondo cubre su precio y se marca como comprada asociándole un gasto que sale de una cuenta de caprichos, y si el gasto cuesta distinto, manda el gasto; una vez comprada, su ficha queda bloqueada; cancelar una meta solo la quita de la lista; dos metas aprobadas se pueden comprar ambas y, al marcar una como comprada, la otra se recalcula sola; al cerrar una cuenta de caprichos, la meta pasa a compararse solo con las que queden de su vista y, si no queda ninguna, sigue activa sin poder aprobarse; cada categoría lleva su apartado de porcentaje, asignado por la app y editable (Code propone el criterio y Pablo revisa la lista antes de aplicarlo a sus categorías reales); **las categorías de inversión también llevan su apartado (el de inversión): los movimientos importados de las inversiones se comparan con su porcentaje por categoría, las aportaciones suman y los rescates restan, sin dejar de ser ni gasto ni ingreso fuera de esa comparación**; el ahorro y la inversión son apartados distintos; el objetivo de ahorro fijo desaparece y pasa a ser el porcentaje de ahorro, por vista. No hacer ninguna pantalla para mostrar el cumplimiento del objetivo: se decide con los informes.
 
 **Pendiente de Pablo (no implementar hasta que lo cierre)**:
 - Aplazado hasta los informes: dónde se muestra si el objetivo del mes está cumplido. No queda nada más abierto en esta mejora.
 
+### 6. Qué información muestra cada pantalla (CERRADA, pero es de la FASE FINAL: no implementar todavía)
+
+**Contexto**: Pablo pidió su opinión a Claude sobre qué información debería mostrar cada pantalla. **Todo lo de esta mejora son pantallas de información y queda para la fase final** (v1: Informes, Home, El Planificador y similares se hacen al final, a partir del glosario y de los datos ya corregidos). **No implementar nada de esta mejora todavía.**
+
+**Decisión de Pablo — la Home, en "cómo va el mes"** (14-12-2026): quiere añadir los **apartados de los porcentajes**, **solo con la cantidad neta**. Es decir, una línea por apartado (necesario, ocio y demás, caprichos o metas de compra, ahorro e inversión) y, en cada una, **solo lo que le sobra o le falta para el objetivo**, sin barras, sin porcentajes y sin tabla.
+- **Lectura de Claude, por confirmar**: el importe es el neto del apartado en el periodo de nómina a nómina en curso (regla de saldos netos de la mejora 5), comparado con el objetivo del apartado. En los apartados de gasto (necesario, ocio y demás) el objetivo es un tope, y lo que se muestra es lo que **sobra** (queda por gastar) o lo que **falta** (se ha pasado). En los apartados de aportación (metas de compra, ahorro, inversión) el objetivo es una meta que alcanzar, y lo que se muestra es lo que **falta por aportar** o lo que **sobra** sobre el objetivo. Pablo no ha dicho cómo se marca el signo ni el color.
+- La comparación detallada con el objetivo, con barras y previsión al cierre, queda en la pantalla del Reparto del mes.
+
+**Para qué lo quiere Pablo** (palabras de Pablo, 14-12-2026): **para saber, según entra el dinero, lo que se puede permitir en lo que queda de mes.**
+
+**Decisión de Pablo sobre lo que puede gastar hasta la nómina** (14-12-2026), a partir de tres ideas de Claude:
+- **Sí — una cifra grande: "puedes gastar X € hasta la nómina"**: el sobrante de ocio y demás (y de metas de compra si se quiere), descontando lo que falta por pagar de gastos fijos y por aportar a ahorro e inversión. Nota de Claude: en necesario, que sobre dinero del tope no significa que se pueda gastar, porque puede que falten por pagar hipotecas, comunidades o seguros del mes.
+- **No — el reparto por días** (esa cifra dividida entre los días que quedan hasta la nómina): Pablo no lo quiere.
+- **Sí — usar solo lo ya entrado del mes** para esta cifra, no los ingresos previstos: con ingresos aún por entrar el objetivo sale inflado y dejaría gastar más de lo que se tiene. Relacionado con el fallo de la previsión de ingresos descrito en la mejora 5.
+
+**Decisión de Pablo — signo y color de lo que sobra o falta en la Home** (14-12-2026, propuesta de Claude aceptada por Pablo):
+- **Verde y con "+"** cuando sobra: va por debajo del tope o ya ha alcanzado la meta.
+- **Rojo y con "−"** cuando falta o se ha pasado.
+- **Ámbar** en ahorro e inversión mientras falta por aportar, porque no es un fallo sino algo pendiente.
+
+**Qué información muestra cada pantalla** (propuesta de Claude, **aceptada por Pablo el 14-12-2026**: "la revisión de pantallas me parece bien"):
+- **Home (Patrimonio)**: dinero líquido, patrimonio con o sin deuda (interruptor), "cómo va el mes" con los apartados (arriba) y avisos de pendientes (movimientos sin categoría y traspasos por revisar).
+- **Reparto del mes**: por apartado, el porcentaje, el objetivo, lo que lleva y la previsión al cierre, con saldos netos.
+- **Movimientos**: lista con filtros por cuenta, categoría y fecha, pendientes de categoría arriba, y el tipo de cada movimiento.
+- **Cuentas**: saldo, banco, ámbito (personal o conjunta) y estado; las remuneradas con la estimación de intereses a 12 meses.
+- **Bancos**: tarjetas con logo y nombre.
+- **Categorías**: árbol de categorías y subcategorías con su apartado, su neto del periodo, la marca "no se repite" y sus movimientos al abrirla.
+- **Inversiones**: valor de hoy, aportado, rentabilidad real y esperada, aportación recurrente.
+- **Deudas**: pendiente, cuota, fin previsto y cuánto baja cada año. Solo las deudas de Pablo (la hipoteca de Marta no es deuda suya).
+- **Inmuebles**: valor, flujo mensual (alquiler menos hipoteca y comunidad) y rentabilidad.
+- **Metas de compra**: precio, fondo disponible, si está aprobada y fecha estimada.
+- **Previsión**: tabla y gráfica a 30 años (líquido, inversión, deuda y patrimonio), por años desplegables a meses, con o sin deuda y en tres vistas.
+- **Informes**: lo último, a partir de todo lo anterior.
+- **Configuración**: porcentajes del reparto, fecha de inicio de la media y cuentas de caprichos.
+
+**El menú de la app** (14-12-2026). Hoy el menú tiene: Home; Movimientos (Movimientos, Categorías, Importar); Patrimonio (Cuentas, Bancos, Inversión, Activos, Deuda); Futuro (Previsión, Planificador, Metas de compra); Informes.
+- **Decisión de Pablo**: **quitar la entrada "Importar" del menú**, porque dentro de Movimientos ya hay un botón para importar. **Code debe comprobar que ese botón cubre toda la importación** (incluidos los avisos y los rechazados de la mejora 2) y conservar la pantalla como ruta a la que se llega desde el botón. No quitar la pantalla.
+- **Propuestas de Claude, por confirmar (no son palabras de Pablo)**: (1) el Reparto del mes no aparece en el menú: ponerlo dentro de la Home, como detalle de "cómo va el mes", o como entrada propia bajo Home; (2) **Previsión y Planificador se solapan** (ambas muestran cómo evoluciona el dinero en el tiempo; la mejora 4 define una sola pantalla de previsión a 30 años): Code debe describir a Pablo qué hace cada una antes de tocar nada; (3) los inmuebles dentro de Activos; (4) la Configuración no se ve en el menú: comprobar dónde está.
+
+**Para Claude Code**: no implementar esta mejora todavía. Cuando llegue la fase final, la Home usa los apartados del reparto con el cálculo de la mejora 5 (saldos netos) y no cálculos propios.
+
+**Pendiente de Pablo (no implementar hasta que lo cierre)**:
+- Nada por ahora en esta mejora. Todo lo que se había dejado abierto está decidido.
+
+### 7. Exportar los movimientos a Excel y volver a subirlos para editarlos (CERRADA)
+
+**Petición de Pablo** (14-12-2026): **añadir un botón para exportar un Excel con los movimientos, y que al volver a subirlo se editen los movimientos.** Motivo de Pablo: **así luego lo echa un ojo y ve si hay algo mal.**
+
+Es decir: Pablo exporta, revisa y corrige el Excel fuera de la app, y lo vuelve a subir para que los cambios se apliquen a los movimientos.
+
+**Reglas aclaradas por Pablo** (14-12-2026):
+- **Al volver a subir el Excel solo se pueden editar movimientos que ya existen**: **no se pueden crear movimientos nuevos y tampoco se pueden eliminar.** Una fila nueva en el Excel no crea nada, y quitar una fila no borra nada.
+- **Solo se pueden editar tres campos: la categoría, la subcategoría y la descripción.** El resto de campos (importe, fecha, tipo, cuenta...) **no se editan** desde el Excel: si se cambian en el Excel, no se aplican.
+- **Qué se exporta lo elige el usuario en el formulario de exportar**: **todos los movimientos, o solo los de unos filtros** que se indiquen en ese formulario.
+- **Los filtros del formulario de exportar son los habituales de Movimientos** (Pablo: "me parece bien"): **cuenta, categoría, rango de fechas y tipo.**
+- **Antes de aplicar lo subido hay un resumen previo de los cambios y una copia de seguridad** (Pablo: "sí"). Por tratarse de datos reales, el usuario ve qué va a cambiar y lo confirma antes de aplicarlo.
+
+**Notas de Claude, por confirmar (no son palabras de Pablo)**:
+- **Cada fila necesita identificar su movimiento** (por ejemplo una columna con el identificador), para que al volver a subirla se edite el movimiento correcto y no se cree uno nuevo.
+- **Qué incluir en el resumen previo**: cuántos movimientos cambian y, para cada uno, el valor anterior y el nuevo de cada campo. Las filas que no se puedan aplicar se listan aparte con su motivo (por ejemplo una categoría que no existe).
+- **Estado anterior**: guardar el valor anterior de cada movimiento cambiado para poder revertirlo, como piden las reglas de la v1 para datos reales.
+- **Categoría y tipo de movimiento**: según la v1, los traspasos no se categorizan y las inversiones llevan su propia categoría. Code debe avisar si el Excel pone una categoría a un traspaso, o una categoría que no corresponde al tipo, y no aplicarla sin avisar.
+- Como el importe, la fecha, el tipo y la cuenta no se editan, las reglas de cuentas cerradas (mejora 2) y de traspasos (v1, punto 3) no se ven afectadas por esta mejora.
+
+**Para Claude Code**:
+- Comprobar si hoy existe algún botón de exportar o de importar en Movimientos y qué formato usa, y reutilizarlo si encaja.
+- Añadir en Movimientos un botón de **exportar a Excel** con un formulario donde el usuario elige **todos** o **filtros** (cuenta, categoría, rango de fechas, tipo).
+- Añadir la opción de **volver a subir el Excel**: solo edita categoría, subcategoría y descripción de los movimientos existentes, identificados por su fila. No crea ni elimina movimientos y no toca ningún otro campo.
+- Antes de aplicar, mostrar el **resumen de cambios** y pedir confirmación; hacer **copia de seguridad** y **guardar el estado anterior** de lo que cambie. Entregar al terminar un informe de lo aplicado y de lo rechazado, con el motivo.
+- No inventar nada: lo que no se pueda aplicar se lista para Pablo.
+
+**Pendiente de Pablo (no implementar hasta que lo cierre)**:
+- Nada por ahora en esta mejora. Todo lo que se había dejado abierto está decidido.
+
 ## Puntos aún sin definir
 
-Siguen abiertos los de la v1 sobre deudas y activos conjuntos, en parte cerrados por las tres vistas y los selectores propios de la mejora 4 (ver arriba). Las mejoras 1, 2 y 4 no tienen pendientes. En la mejora 3 siguen abiertos, aplazados por Pablo ("confirmamos más adelante"), los tipos variables y los tramos de saldo. La mejora 5 solo tiene aplazado dónde se ve el cumplimiento del objetivo, hasta los informes.
+Siguen abiertos los de la v1 sobre deudas y activos conjuntos, en parte cerrados por las tres vistas y los selectores propios de la mejora 4 (ver arriba). Las mejoras 1 y 2 no tienen pendientes. La mejora 4 no tiene pendientes. La mejora 7 (exportar movimientos a Excel y volver a subirlos) no tiene pendientes. La mejora 6 (pantallas de información) es de la fase final y no tiene pendientes. En la mejora 3 siguen abiertos, aplazados por Pablo ("confirmamos más adelante"), los tipos variables y los tramos de saldo. La mejora 5 solo tiene aplazado dónde se ve el cumplimiento del objetivo, hasta los informes.

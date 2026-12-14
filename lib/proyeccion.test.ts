@@ -89,6 +89,23 @@ describe("proyectar: categorías literales y medias", () => {
     expect(r.categorias).toContainEqual({ categoriaId: "super", modo: "media", movimientosAnio: 11 });
   });
 
+  it("con ventana de la media: solo los meses completos desde la fecha de inicio, con saldos netos", () => {
+    const movimientos = [
+      mov("2026-07-15", -900, "super"), // anterior al inicio: no cuenta
+      mov("2026-08-10", -900, "super"),
+      mov("2026-08-30", -100, "super"),
+      mov("2026-09-15", -100, "super"),
+      mov("2026-10-15", -150, "super"),
+      mov("2026-10-20", 50, "super"), // devolución: resta
+      mov("2026-11-15", -100, "super"),
+      mov("2026-12-01", -500, "super"), // mes en curso: no cuenta
+    ];
+    const ventanaMedia = { desde: "2026-08-28", hasta: "2026-11-25", meses: 3 };
+    // (−100 −100 −150 +50 −100) / 3 = −133,33 €/mes.
+    const r = proyectar(base({ categorias: [cat("super")], movimientos, ventanaMedia }));
+    expect(liquidez(r, 0)).toBeCloseTo(-400 / 3, 2);
+  });
+
   it("una categoría nueva se divide por los meses que lleva, no por 12", () => {
     const movimientos = ["2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2026-12-05"].map((f) =>
       mov(f, -50, "gym")
