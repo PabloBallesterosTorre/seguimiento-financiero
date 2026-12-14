@@ -692,7 +692,7 @@ Además, en julio hay un ingreso de 106 € en «Aportación comun» en la cuent
 - La propuesta de apartado pasaría a basarse solo en «necesario» y «capricho».
 - **No se ha quitado nada:** queda a tu decisión.
 
-## Propuesta: conciliación automática de previstos (pendiente de Pablo)
+## Conciliación automática de previstos (implementada a petición de Pablo)
 
 **El problema:** los puntos 1 y 3 vienen de previstos que no se marcan como cumplidos cuando llega el
 movimiento real. Hoy eso solo se hace a mano en Previsión.
@@ -705,4 +705,30 @@ movimiento real con:
 
 Para las aportaciones del bróker (sin categoría), se usaría el mismo importe en la misma cuenta.
 
-**No se ha implementado:** cambia cómo cuenta la previsión en toda la app.
+**Implementada (14-12-2026), con estas reglas:**
+- **Se calcula al leer y no guarda nada**: cubre también los movimientos que se categorizan después y no
+  cambia ningún dato.
+- **Las conciliaciones manuales van primero**: la automática solo rellena las ocurrencias del mes que siguen
+  sin conciliar.
+- **El criterio** es el mismo que ya se usaba para proponer la vinculación al importar:
+  - mismo tipo, misma categoría (o una hija) y misma cuenta;
+  - importe parecido: ±30 %, con un mínimo de 20 €, o dentro de su horquilla si la tiene.
+- **Las ejecuciones del bróker sin categoría** cumplen un previsto de una categoría de inversión de la misma
+  cuenta y por el mismo importe exacto.
+- **Límites**: cada movimiento cumple como mucho un previsto, y cada previsto como mucho sus ocurrencias del
+  mes. Los presupuestos de categoría no se concilian, porque ya se apagan solos con el gasto real.
+- **Dónde se usa**: Inicio, Informes, Planificador, Previsión y el calendario de Movimientos.
+- **En Previsión** salen como «Vinculado automáticamente», sin botón de desvincular porque no hay nada
+  guardado.
+
+**Resultado con tus datos de diciembre:**
+- Se concilian solos la Paga Extra (2.348,26 €), el Alquiler (1.800 €) y las ejecuciones de Vanguard del
+  9 y 10 de diciembre. Las del 2 y 3 ya estaban vinculadas a mano.
+- Lo pendiente de ingresos en diciembre baja de 4.150 € a 0 €.
+- La base de ingresos al cierre baja de unos 10.940 € a unos 6.790 €.
+
+**Lo que queda en la inversión prevista:** sale a unos 629 €, que son 254 € reales más 375 € pendientes.
+- Los previstos semanales cuentan las ocurrencias del mes **natural** (5 miércoles en diciembre), no las del
+  periodo de nómina a nómina.
+- El miércoles 30-12 cae ya en el periodo siguiente.
+- Es un desajuste que ya existía, aparte de la conciliación.

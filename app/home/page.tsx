@@ -3,6 +3,7 @@ import { Nav } from "@/components/Nav";
 import { prorratear } from "@/lib/prorrateo";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
+import { leerConciliaciones } from "@/lib/conciliacionServidor";
 import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
 import { mesDe, finMesFinanciero, inicioMesFinanciero, descripcionMes } from "@/lib/mesFinanciero";
 import { formatMoneda, formatMonedaTabla } from "@/lib/formato";
@@ -84,7 +85,6 @@ export default async function HomePage({
     { data: valoracionesInversionRaw },
     { data: operacionesInversionRaw },
     config,
-    { data: conciliacionesRaw },
     { data: inmueblesRaw },
   ] = await Promise.all([
     supabase
@@ -102,7 +102,6 @@ export default async function HomePage({
     supabase.from("inversion_valoraciones").select("inversion_id, fecha, valor"),
     supabase.from("inversion_operaciones").select("movimiento_id").not("movimiento_id", "is", null),
     user ? obtenerConfiguracion(supabase, user.id) : null,
-    supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
     supabase.from("inmuebles").select("valor_actual, porcentaje_propiedad, ambito").is("fecha_venta", null),
   ]);
   const reparto = await leerReparto(supabase);
@@ -198,10 +197,13 @@ export default async function HomePage({
   const historicoParaMedia = historicoCompleto as unknown as MovimientoHistorico[];
   const mediaPorCategoria = mapaMediaPorCategoria(historicoParaMedia, categoriaEfectiva);
 
-  const periodosConciliados = construirPeriodosConciliados(conciliacionesRaw ?? [], mesDeFecha);
+  // Manuales más automáticas (lib/conciliacionAutomatica.ts): un previsto que ya llegó de
+  // verdad no se vuelve a contar como pendiente aunque nadie lo haya vinculado a mano.
+  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha);
+  const periodosConciliados = construirPeriodosConciliados(conciliaciones, mesDeFecha);
   // Por OCURRENCIAS, no por mes: los previstos semanales (las aportaciones a inversión)
   // no deben darse por cumplidos enteros al conciliar una sola semana.
-  const conciliacionesPorMes = contarConciliacionesPorMes(conciliacionesRaw ?? [], mesDeFecha);
+  const conciliacionesPorMes = contarConciliacionesPorMes(conciliaciones, mesDeFecha);
   // Categorías que ya tienen movimiento real en cada mes financiero. Es lo que hace que un
   // presupuesto de categoría deje de aportar en el mes en curso: ese mes ya vale lo real.
   const categoriasConMovimiento = new Set(
