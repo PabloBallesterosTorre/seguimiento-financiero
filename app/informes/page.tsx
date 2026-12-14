@@ -22,10 +22,8 @@ import { calcularInteresesPrevistos } from "@/lib/intereses";
 import { leerReparto } from "@/lib/repartoServidor";
 import {
   apuntesParaApartados,
-  esCategoriaIngreso,
   repartirPorApartados,
   resolverApartados,
-  sumarRepartosApartados,
 } from "@/lib/reparto";
 import { mapaMediaPorCategoria, type MovimientoHistorico } from "@/lib/deteccionPatrones";
 import {
@@ -324,33 +322,30 @@ export default async function InformesPage({
     if (reparto.apartados.length === 0) return null;
     const caprichos = new Set(reparto.cuentasCaprichos.map((c) => c.id));
     const apartadoDe = resolverApartados(reparto.categorias);
-    const esIngreso = esCategoriaIngreso(reparto.categorias);
-    const hastaHoy = repartirPorApartados(
-      prorratear(
-        apuntesParaApartados(
-          (historicoCompletoRaw ?? []) as (MovimientoParaInforme & { cuenta_id: string; traspaso_grupo_id: string | null })[],
-          cuentasSeleccionadas,
-          caprichos
-        )
-      ).filter((m) => mesDeFecha(m.fecha) === mesActualLabel && m.fecha <= hoy),
-      reparto.apartados,
-      apartadoDe,
-      esIngreso,
-      caprichos
-    );
-    const pendiente = repartirPorApartados(
-      apuntesPendientesDelMes(previstos, mesActualYear, mesActualMonth, {
-        conciliacionesPorMes,
-        categoriasConMovimiento,
-        mediaPorCategoria,
-      }),
-      reparto.apartados,
-      apartadoDe,
-      esIngreso,
-      caprichos,
-      interesesPorMes.get(`${mesActualYear}-${mesActualMonth}`) ?? 0
-    );
-    return { hastaHoy, cierre: sumarRepartosApartados(hastaHoy, pendiente) };
+    const reales = prorratear(
+      apuntesParaApartados(
+        (historicoCompletoRaw ?? []) as (MovimientoParaInforme & { cuenta_id: string; traspaso_grupo_id: string | null })[],
+        cuentasSeleccionadas,
+        caprichos
+      )
+    ).filter((m) => mesDeFecha(m.fecha) === mesActualLabel && m.fecha <= hoy);
+    const pendientes = apuntesPendientesDelMes(previstos, mesActualYear, mesActualMonth, {
+      conciliacionesPorMes,
+      categoriasConMovimiento,
+      mediaPorCategoria,
+    });
+    // Saldos netos por categoría en todo el periodo: el cierre se calcula con lo real y lo
+    // pendiente juntos, no sumando dos repartos (si no, cada parte se netearía por su lado).
+    return {
+      hastaHoy: repartirPorApartados(reales, reparto.apartados, apartadoDe, caprichos),
+      cierre: repartirPorApartados(
+        [...reales, ...pendientes],
+        reparto.apartados,
+        apartadoDe,
+        caprichos,
+        interesesPorMes.get(`${mesActualYear}-${mesActualMonth}`) ?? 0
+      ),
+    };
   })();
   const nombreMesActual = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(
     new Date(mesActualYear, mesActualMonth - 1, 1)
