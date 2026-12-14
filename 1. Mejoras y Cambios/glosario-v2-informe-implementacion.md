@@ -915,8 +915,8 @@ de las 56 categorías antes del cambio.
 
 | Apartado | Categorías |
 |---|---|
-| Necesario | Vivienda (todas sus subcategorías), Aportación común, Seguros, Moto, Compras > Alimentación, Salud y Hogar, Transporte, IBI, Basuras |
-| Ocio y demás | Ocio, Tabaco, Deporte, Regalos, Suscripciones (también IA, Hostinger y Microsoft), Compras > Ropa, Peluquería, Tintorería, Colonias y las compras sin subcategoría |
+| Necesario | Vivienda (todas sus subcategorías), Aportación común, Seguros, Moto, Compras > Alimentación, Salud, Hogar, Peluquería y Tintorería, Transporte, IBI, Basuras |
+| Ocio y demás | Ocio, Tabaco, Deporte, Regalos, Suscripciones (también IA, Hostinger y Microsoft), Compras > Ropa, Colonias y las compras sin subcategoría |
 | Caprichos | Vacaciones (con Vuelos y Entradas) y **Efectivo** (ver abajo) |
 | Inversión | Aportación inversión |
 | Sin apartado | Nómina (con Paga Extra), Alquiler Casa Pablo, Viaje Trabajo, Intereses, IVA |
@@ -960,3 +960,5 @@ Pablo lo pidió por chat:
 
   Copia de seguridad: `respaldo_repeticion_puntuales_20261214`.
 - No se han tocado el gimnasio (UPGYMS IBERIA) ni la cuota de Iberia Cards.
+
+**Corrección de Pablo (15-12-2026):** Compras > Peluquería y Compras > Tintorería van a **Necesario**. Aplicado en producción.
