@@ -131,6 +131,8 @@ export type DecisionCategoria = { categoriaId: string; modo: ModoCategoria; movi
 export type ResultadoProyeccion = {
   meses: MesProyectado[];
   interesesPorCuenta: Record<string, InteresMes[]>;
+  // Saldo previsto de cada cuenta al final de cada mes (mejora 5: fondo de las metas).
+  saldosPorCuenta: Record<string, Float64Array>;
   categorias: DecisionCategoria[];
   avisos: string[];
 };
@@ -532,5 +534,11 @@ export function proyectar(datos: DatosProyeccion): ResultadoProyeccion {
     meses.push({ mes: claveMes(y, m), vistas });
   }
 
-  return { meses, interesesPorCuenta, categorias: decisiones, avisos: [...new Set(avisos)] };
+  return {
+    meses,
+    interesesPorCuenta,
+    saldosPorCuenta: Object.fromEntries(saldoPorMes),
+    categorias: decisiones,
+    avisos: [...new Set(avisos)],
+  };
 }

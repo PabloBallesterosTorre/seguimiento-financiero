@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Bloque } from "@/lib/regla503020";
 import { mensajeParaUsuario } from "@/lib/errores";
+import { proponerApartado, type Apartado, type CategoriaReparto } from "@/lib/reparto";
 
 export type ResultadoCategoria = { ok: true } | { ok: false; error: string };
 
@@ -46,6 +47,39 @@ async function cuentaCerrada(supabase: Awaited<ReturnType<typeof createClient>>,
   return data?.activa === false;
 }
 
+// Glosario v2, mejora 5: con un reparto configurado, una categoría nueva nace ya con el
+// apartado que propone el criterio (editable en Configuración → Reparto). Una subcategoría
+// sin bloque propio no lo lleva: hereda el de su madre.
+async function apartadoPropuesto(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  campos: ReturnType<typeof leerCamposCategoria>
+): Promise<string | null> {
+  const { data: apartados } = await supabase.from("reparto_apartados").select("id, nombre, porcentaje, tipo");
+  if (!apartados?.length) return null;
+  if (campos.categoria_padre_id && !campos.bloque && !campos.es_categoria_inversion) return null;
+  const padre = campos.categoria_padre_id
+    ? (
+        await supabase
+          .from("categorias")
+          .select("id, categoria_padre_id, es_categoria_inversion, bloque, apartado_id")
+          .eq("id", campos.categoria_padre_id)
+          .maybeSingle()
+      ).data
+    : null;
+  const nueva: CategoriaReparto = {
+    id: "",
+    categoria_padre_id: campos.categoria_padre_id,
+    es_categoria_inversion: campos.es_categoria_inversion,
+    bloque: campos.bloque,
+    apartado_id: null,
+  };
+  return proponerApartado(
+    nueva,
+    (padre as CategoriaReparto | null) ?? undefined,
+    apartados.map((a) => ({ ...a, porcentaje: Number(a.porcentaje) })) as (Apartado & { id: string })[]
+  );
+}
+
 export async function crearCategoria(formData: FormData): Promise<ResultadoCategoria> {
   const supabase = await createClient();
 
@@ -62,7 +96,8 @@ export async function crearCategoria(formData: FormData): Promise<ResultadoCateg
     return { ok: false, error: "La cuenta del importe fijado está cerrada." };
   }
 
-  const { error } = await supabase.from("categorias").insert({ usuario_id: user.id, ...campos });
+  const apartado_id = await apartadoPropuesto(supabase, campos);
+  const { error } = await supabase.from("categorias").insert({ usuario_id: user.id, ...campos, apartado_id });
   if (error) return { ok: false, error: mensajeParaUsuario(error, "No se ha podido crear la categoría.") };
 
   revalidatePath("/categorias");

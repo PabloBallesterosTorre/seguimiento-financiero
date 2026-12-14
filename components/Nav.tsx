@@ -146,11 +146,12 @@ const secciones: Seccion[] = [
   {
     href: "/prevision",
     label: "Futuro",
-    rutas: ["/prevision", "/planificador"],
+    rutas: ["/prevision", "/planificador", "/metas"],
     icono: ICONOS.futuro,
     hijos: [
       { href: "/prevision", label: "Previsión" },
       { href: "/planificador", label: "Planificador" },
+      { href: "/metas", label: "Metas de compra" },
     ],
   },
   { href: "/informes", label: "Informes", rutas: ["/informes"], icono: ICONOS.informes },

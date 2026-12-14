@@ -10,7 +10,8 @@ import { formatMoneda, formatPorcentaje } from "@/lib/formato";
 import { formatearIban } from "@/lib/iban";
 import { proyectar } from "@/lib/proyeccion";
 import { leerDatosProyeccion } from "@/lib/proyeccionDatos";
-import { cambiarEstadoCuenta } from "../actions";
+import { cambiarEstadoCuenta, marcarCuentaCaprichos } from "../actions";
+import { CaprichosCuenta } from "./CaprichosCuenta";
 import { EstadoCuenta } from "./EstadoCuenta";
 import { fechaLegible } from "@/lib/cuentasCerradas";
 
@@ -183,6 +184,16 @@ export default async function CuentaFichaPage({ params }: { params: Promise<{ id
               </ul>
             )}
           </div>
+        </section>
+
+        <section className={cardClass}>
+          <h2 className="font-sora text-base font-semibold text-ink">Caprichos</h2>
+          <p className="mt-1.5 mb-4 max-w-3xl text-[13px] text-ink-secondary">
+            {cuenta.es_caprichos
+              ? `Es una cuenta de caprichos: su saldo forma parte del fondo de tus metas de compra ${(cuenta.ambito ?? "personal") === "conjunto" ? "conjuntas" : "personales"}, y lo que traspasas a ella cuenta para el objetivo del apartado de metas.`
+              : "Marca esta cuenta si la usas solo para el dinero de tus metas de compra. Puedes marcar varias; su saldo es el fondo con el que se compran las metas de su misma propiedad."}
+          </p>
+          <CaprichosCuenta id={id} esCaprichos={Boolean(cuenta.es_caprichos)} abierta={abierta} action={marcarCuentaCaprichos} />
         </section>
 
         {cuenta.es_remunerada && (

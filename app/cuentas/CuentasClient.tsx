@@ -26,6 +26,7 @@ type Cuenta = {
   es_remunerada: boolean;
   tipo_interes: number | null;
   periodicidad_pago_interes: string | null;
+  es_caprichos?: boolean;
 };
 
 type Desfase = { cuentaId: string; desfase: number; saldoEsperado: number };
@@ -251,6 +252,11 @@ export function CuentasClient({
                           pantalla no lo decía en ninguna parte: había que ir a Configuración
                           para saberlo, siendo un estado que cambia lo que se ve en media
                           app (auditoría de diseño, tanda 11). */}
+                      {cuenta.es_caprichos && (
+                        <span className="rounded-full bg-capricho-soft px-2 py-0.5 text-[10px] font-semibold text-capricho">
+                          Caprichos
+                        </span>
+                      )}
                       {excluidas.has(cuenta.id) && (
                         <span className="rounded-full bg-chip px-2 py-0.5 text-[10px] font-semibold text-ink-tertiary">
                           Fuera de informes

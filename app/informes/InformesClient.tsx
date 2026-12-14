@@ -3,6 +3,7 @@
 import { KpiDineroDisponible } from "./KpiDineroDisponible";
 import { EnQueSeVa, type FilaCategoria } from "./EnQueSeVa";
 import { Regla503020 } from "@/components/Regla503020";
+import { RepartoMes, type DatosRepartoMes } from "@/components/RepartoMes";
 import type { Reparto } from "@/lib/regla503020";
 
 export type PuntoMini = { label: string; valor: number };
@@ -11,8 +12,6 @@ export type DatosRegla503020 = {
   etiquetaMes: string;
   hastaHoy: Reparto;
   cierre: Reparto;
-  objetivo: number | null;
-  incluirInversionEnAhorro: boolean;
 };
 
 export function InformesClient({
@@ -21,6 +20,7 @@ export function InformesClient({
   variacion,
   miniSerie,
   regla503020,
+  repartoMes,
   gastosNetos,
   ingresosNetos,
   etiquetaRango,
@@ -35,6 +35,8 @@ export function InformesClient({
   variacion: { abs: number; pct: number } | null;
   miniSerie: PuntoMini[];
   regla503020: DatosRegla503020;
+  // Glosario v2, mejora 5: con reparto configurado sustituye al 50/30/20 fijo.
+  repartoMes: DatosRepartoMes | null;
   gastosNetos: FilaCategoria[];
   ingresosNetos: FilaCategoria[];
   etiquetaRango: string;
@@ -53,7 +55,11 @@ export function InformesClient({
         miniSerie={miniSerie}
         fechaCierreAnterior={fechaCierreAnterior}
       />
-      <Regla503020 moneda={moneda} descripcionMes={notaMes} {...regla503020} />
+      {repartoMes ? (
+        <RepartoMes moneda={moneda} descripcionMes={notaMes} {...repartoMes} />
+      ) : (
+        <Regla503020 moneda={moneda} descripcionMes={notaMes} {...regla503020} />
+      )}
       <EnQueSeVa
         gastos={gastosNetos}
         ingresos={ingresosNetos}

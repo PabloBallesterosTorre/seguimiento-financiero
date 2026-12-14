@@ -6,6 +6,8 @@ import type { Invitacion } from "@/lib/invitaciones";
 import { inputClass, labelClass, btnPrimaryClass, cardClass } from "@/components/formStyles";
 import { ClavesApi } from "./ClavesApi";
 import type { ClaveApi } from "./accionesClaves";
+import { RepartoConfig } from "./RepartoConfig";
+import type { Apartado, CategoriaReparto } from "@/lib/reparto";
 
 const MONEDAS = [
   { value: "EUR", label: "Euro (€)" },
@@ -19,14 +21,16 @@ export function ConfiguracionTabs({
   monedaBase,
   idioma,
   objetivoAhorroMensual,
-  incluirInversionEnAhorro,
+  apartados,
+  categoriasReparto,
+  guardarReparto,
+  guardarAsignacionApartados,
   mesFinanciero,
   diaCorteMes,
   categoriaInicioMes,
   categorias,
   vistaPreviaMeses,
   guardarConfiguracionGeneral,
-  guardarObjetivoAhorroGlobal,
   guardarMesFinanciero,
   puedeInvitar,
   invitaciones,
@@ -35,20 +39,26 @@ export function ConfiguracionTabs({
   claves,
   crearClave,
   revocarClave,
+  tabInicial,
 }: {
   email: string;
   nombre: string | null;
   monedaBase: string;
   idioma: string;
+  // Objetivo fijo de antes (mejora 5): ya no se usa; solo se enseña como referencia.
   objetivoAhorroMensual: number | null;
-  incluirInversionEnAhorro: boolean;
+  apartados: (Apartado & { id: string })[];
+  categoriasReparto: CategoriaReparto[];
+  guardarReparto: (apartados: Apartado[]) => Promise<{ ok: boolean; error?: string }>;
+  guardarAsignacionApartados: (
+    asignaciones: { categoriaId: string; apartadoId: string | null }[]
+  ) => Promise<{ ok: boolean; error?: string }>;
   mesFinanciero: boolean;
   diaCorteMes: number;
   categoriaInicioMes: string | null;
   categorias: { id: string; nombre: string }[];
   vistaPreviaMeses: { nombre: string; rango: string }[];
   guardarConfiguracionGeneral: (formData: FormData) => void;
-  guardarObjetivoAhorroGlobal: (formData: FormData) => void;
   guardarMesFinanciero: (formData: FormData) => void;
   // La pestaña de invitaciones solo existe para quien administra la app (ver lib/admin.ts).
   // Llegan los datos, no el elemento ya montado: un elemento creado en el Server Component
@@ -62,8 +72,10 @@ export function ConfiguracionTabs({
   claves: ClaveApi[];
   crearClave: (formData: FormData) => Promise<{ ok: boolean; clave?: string; error?: string }>;
   revocarClave: (formData: FormData) => void;
+  // Para enlazar directamente a una pestaña (?tab=reparto desde Home e Informes).
+  tabInicial?: "general" | "reparto";
 }) {
-  const [tab, setTab] = useState<"general" | "ahorro" | "meses" | "claude" | "invitaciones">("general");
+  const [tab, setTab] = useState<"general" | "reparto" | "meses" | "claude" | "invitaciones">(tabInicial ?? "general");
   // El resto del formulario se apaga visualmente cuando el mes financiero está
   // desactivado, para que no parezca que la categoría o el día hacen algo.
   const [activo, setActivo] = useState(mesFinanciero);
@@ -84,12 +96,12 @@ export function ConfiguracionTabs({
         </button>
         <button
           type="button"
-          onClick={() => setTab("ahorro")}
+          onClick={() => setTab("reparto")}
           className={`rounded-full px-[18px] py-2.5 text-sm font-semibold transition-colors ${
-            tab === "ahorro" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
+            tab === "reparto" ? "bg-ink text-on-ink" : "text-ink-secondary hover:text-ink"
           }`}
         >
-          Objetivo de ahorro
+          Reparto
         </button>
         <button
           type="button"
@@ -158,45 +170,15 @@ export function ConfiguracionTabs({
         </form>
       )}
 
-      {tab === "ahorro" && (
-        <form action={guardarObjetivoAhorroGlobal} className={`${cardClass} max-w-lg space-y-5`}>
-          <div>
-            <label className={labelClass}>Objetivo de ahorro mensual</label>
-            <input
-              name="objetivo_ahorro_mensual"
-              type="number"
-              step="0.01"
-              min="0"
-              defaultValue={objetivoAhorroMensual ?? undefined}
-              placeholder="500"
-              className={inputClass}
-            />
-            <p className="mt-1.5 text-xs text-ink-tertiary">
-              Un único valor que se aplica igual a todos los meses (ya no se configura mes a mes).
-            </p>
-          </div>
-          <div>
-            <label className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                name="incluir_inversion_en_ahorro"
-                defaultChecked={incluirInversionEnAhorro}
-                className="mt-0.5 h-4 w-4"
-              />
-              <span>
-                <span className="block text-sm text-ink">La aportación a inversión del mes cuenta como ahorro</span>
-                <span className="mt-1 block text-xs text-ink-tertiary">
-                  Activado (por defecto): invertir cuenta como ahorrar — ahorro = ingresos − gastos (sin contar
-                  lo invertido como gasto). Desactivado: ahorro = ingresos − gastos − inversión, más estricto
-                  (solo cuenta el dinero que se queda líquido en tus cuentas).
-                </span>
-              </span>
-            </label>
-          </div>
-          <button type="submit" className={btnPrimaryClass}>
-            Guardar
-          </button>
-        </form>
+      {tab === "reparto" && (
+        <RepartoConfig
+          apartadosGuardados={apartados}
+          categorias={categoriasReparto}
+          objetivoFijoAnterior={objetivoAhorroMensual}
+          moneda={monedaBase}
+          guardarReparto={guardarReparto}
+          guardarAsignacion={guardarAsignacionApartados}
+        />
       )}
 
       {tab === "meses" && (
