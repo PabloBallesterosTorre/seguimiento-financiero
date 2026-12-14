@@ -732,3 +732,87 @@ Para las aportaciones del bróker (sin categoría), se usaría el mismo importe 
   periodo de nómina a nómina.
 - El miércoles 30-12 cae ya en el periodo siguiente.
 - Es un desajuste que ya existía, aparte de la conciliación.
+
+**Corregido después (14-12-2026):**
+- **La cuenta del previsto ya no se exige**, solo se prefiere. La hipoteca de Marta del 11-12, pagada desde
+  Trade Republic, y la aportación común del 30-11 seguían saliendo como pendientes porque sus previstos están
+  en otra cuenta. Las ejecuciones del bróker sin categoría siguen exigiendo la misma cuenta.
+- **Los previstos semanales cuentan las semanas del periodo de nómina a nómina**, no las del mes natural. La
+  inversión prevista de diciembre pasa a 500 € (4 semanas × 125 €).
+- Con las dos correcciones, el ahorro previsto al cierre de diciembre queda en unos 3.105 €.
+
+## Quinta entrega (14-12-2026): glosario v2 actualizado
+
+Pablo subió otra versión del glosario v2. Esto es lo que trae de nuevo y lo que se ha hecho con cada cosa.
+
+### Mejora 4: la hipoteca de Marta no es deuda de Pablo
+
+**No hay nada que cambiar.** Las deudas de Pablo en la app son la Hipoteca Pablo y la Yamaha XMAX. La
+hipoteca de Marta solo existe como categoría de gasto («Pago Hipoteca Marta»), así que en la previsión ya se
+trata como cualquier otro gasto, con la media y sin plan de amortización.
+
+### Mejora 4: la media empieza en la nómina del 28-08-2026 (implementada)
+
+- **La media de la previsión** usa solo los meses **completos** de nómina a nómina desde la nómina del
+  28-08-2026. El mes en curso no entra hasta que termina.
+- **Llega hasta un máximo de 12 meses**: cuando hay más, deja fuera el más antiguo.
+- **Usa saldos netos** por categoría (una devolución resta).
+- **Hoy son 3 meses**: del 28-08 al 25-11 (28-08 a 28-09, 29-09 a 27-10 y 28-10 a 25-11). Coincide con el
+  glosario.
+- **La fecha se guarda en tu configuración** (`inicio_media`). No es editable desde la app. Los datos
+  anteriores no se borran ni se tocan.
+- **Por confirmar**: el glosario marca «solo meses completos» como propuesta de Claude por confirmar. Se ha
+  aplicado así porque es lo que pide la parte «Para Claude Code».
+- **Sobre el neto por subcategoría** (el glosario dice que hoy sale a cero): ningún movimiento usa el campo
+  aparte de subcategoría. En la app la subcategoría se guarda como la categoría del movimiento, así que la
+  media ya la trata como su propia categoría.
+
+### Mejora 5: el fallo de la previsión de ingresos (comprobado)
+
+1. **¿Se da por cumplido un previsto aunque el movimiento real no llegue en la fecha exacta?** Sí, desde la
+   conciliación automática. Basta con que llegue en el mismo periodo, con la misma categoría (o una hija) y
+   un importe parecido. No hace falta la fecha exacta.
+2. **¿Los previstos ya cumplidos siguen sumando como ingreso pendiente?** Ya no. En diciembre, lo pendiente
+   de ingresos es 0 €.
+3. **¿La nómina de finales de mes cuenta en el periodo siguiente?** Sí. Los periodos van de nómina a nómina.
+   La nómina del 26-11 es la de diciembre, y el previsto de la nómina se da por cumplido con ella. La de
+   finales de diciembre será la de enero.
+4. **¿De dónde salían los 10.941,62 €?** De los 6.771,20 € reales más la Paga Extra (2.350 €) y el Alquiler
+   (1.800 €) contados otra vez como pendientes, porque sus previstos no estaban vinculados. Reproducido con
+   los datos: 10.921,20 €. Los ~20 € de diferencia serán algún movimiento posterior.
+
+### Mejora 6: qué muestra cada pantalla (no implementada)
+
+Es de la fase final y el glosario dice que no se implemente todavía. **No se ha tocado nada**, ni siquiera
+quitar «Importar» del menú.
+
+### Mejora 7: exportar los movimientos a Excel y volver a subirlos (implementada)
+
+**Dónde está:** Movimientos → botón «Revisar en Excel» (`/movimientos/excel`).
+
+**Exportar:**
+- Todos los movimientos, o los de los filtros: cuenta, categoría (con sus subcategorías), rango de fechas y
+  tipo.
+- Columnas: ID, Fecha, Cuenta, Tipo, Importe, Descripción, Categoría y Subcategoría. En «Categoría» va siempre
+  la madre y en «Subcategoría» la hija, si la tiene.
+
+**Volver a subir:**
+- **Solo edita movimientos que ya existen**, identificados por su ID. Una fila sin ID, o con un ID que no es
+  tuyo, no crea nada. Quitar una fila no borra nada.
+- **Solo se editan la categoría, la subcategoría y la descripción.** Si se cambia la fecha, la cuenta, el tipo
+  o el importe, no se aplica y se avisa fila a fila.
+- **Antes de aplicar** se ve un resumen con el valor anterior y el nuevo de cada movimiento que cambia, y la
+  lista de filas que no se pueden aplicar con su motivo:
+  - categoría que no existe;
+  - subcategoría de otra madre;
+  - categoría puesta a un traspaso o a un movimiento de inversión;
+  - descripción vacía;
+  - ID repetido.
+- **Al aplicar:**
+  - Se vuelve a comparar en el servidor y se aplica todo en una sola transacción.
+  - Si algún movimiento ha cambiado entretanto, no se aplica nada.
+  - El estado anterior de cada movimiento se guarda en `movimientos_ediciones_excel`, agrupado por subida.
+    Es la copia de seguridad para poder revertir.
+- **Dejar la categoría vacía la quita.** Se ve en el resumen antes de confirmar.
+- **No se aprenden reglas de categorización** con los cambios del Excel, a diferencia de cuando se categoriza
+  en la pantalla. Si quieres que aprenda de ellos, dímelo.
