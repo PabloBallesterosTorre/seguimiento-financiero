@@ -876,4 +876,4 @@ lectura) y la lista de cuentas de caprichos, que se marcan en el detalle de cada
 - el solape entre Previsión y Planificador (descripción para Pablo en el resumen de la entrega);
 - los inmuebles dentro de Activos.
 
-La Configuración está en el menú de ajustes, junto al perfil.
+La Configuración sí está en el menú: al final del menú lateral, separada de las demás entradas.
