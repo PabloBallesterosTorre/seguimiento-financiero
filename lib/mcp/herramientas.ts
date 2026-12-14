@@ -26,12 +26,6 @@ function texto(v: unknown): string | null {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 }
 
-function listaTextos(v: unknown): string[] | null {
-  if (!Array.isArray(v)) return null;
-  const limpia = v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim());
-  return limpia.length > 0 ? limpia : null;
-}
-
 export const HERRAMIENTAS: Herramienta[] = [
   {
     name: "ver_cuentas",
@@ -44,7 +38,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   {
     name: "ver_catalogo",
     description:
-      "Nombres de categorías (formato 'Padre › Hija'), etiquetas y cuentas. Úsalo antes de filtrar o apuntar para usar los nombres exactos.",
+      "Nombres de categorías (formato 'Padre › Hija') y cuentas. Úsalo antes de filtrar o apuntar para usar los nombres exactos.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
     rpc: "mcp_catalogo",
@@ -61,7 +55,6 @@ export const HERRAMIENTAS: Herramienta[] = [
         hasta: fecha,
         texto: { type: "string", description: "Texto que contiene el concepto" },
         categoria: { type: "string", description: "Nombre de categoría, p. ej. 'Ocio' o 'Ocio › Restaurantes'" },
-        etiqueta: { type: "string", description: "Nombre de etiqueta, sin #" },
         limite: { type: "integer", minimum: 1, maximum: 500, default: 50 },
       },
       additionalProperties: false,
@@ -73,7 +66,9 @@ export const HERRAMIENTAS: Herramienta[] = [
       p_hasta: texto(a.hasta),
       p_texto: texto(a.texto),
       p_categoria: texto(a.categoria),
-      p_etiqueta: texto(a.etiqueta),
+      // Las etiquetas se quitaron de la app (14-12-2026); la función de la base de datos
+      // conserva el parámetro.
+      p_etiqueta: null,
       p_limite: typeof a.limite === "number" ? Math.trunc(a.limite) : 50,
     }),
   },
@@ -121,7 +116,6 @@ export const HERRAMIENTAS: Herramienta[] = [
         descripcion: { type: "string" },
         importe: { type: "number", description: "Negativo = gasto, positivo = ingreso" },
         categoria: { type: "string" },
-        etiquetas: { type: "array", items: { type: "string" }, description: "Se crean si no existen" },
       },
       required: ["cuenta", "descripcion", "importe"],
       additionalProperties: false,
@@ -134,21 +128,20 @@ export const HERRAMIENTAS: Herramienta[] = [
       p_descripcion: texto(a.descripcion),
       p_importe: typeof a.importe === "number" ? a.importe : null,
       p_categoria: texto(a.categoria),
-      p_etiquetas: listaTextos(a.etiquetas),
+      p_etiquetas: null,
     }),
   },
   {
     name: "categorizar_movimiento",
     description:
-      "Cambia la categoría de un movimiento (id de buscar_movimientos) y/o le añade etiquetas. Necesita una clave con permiso de escritura.",
+      "Cambia la categoría de un movimiento (id de buscar_movimientos). Necesita una clave con permiso de escritura.",
     inputSchema: {
       type: "object",
       properties: {
         id: { type: "string", description: "id del movimiento" },
         categoria: { type: "string" },
-        etiquetas: { type: "array", items: { type: "string" } },
       },
-      required: ["id"],
+      required: ["id", "categoria"],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
@@ -156,7 +149,7 @@ export const HERRAMIENTAS: Herramienta[] = [
     parametros: (a) => ({
       p_movimiento: texto(a.id),
       p_categoria: texto(a.categoria),
-      p_etiquetas: listaTextos(a.etiquetas),
+      p_etiquetas: null,
     }),
   },
 ];

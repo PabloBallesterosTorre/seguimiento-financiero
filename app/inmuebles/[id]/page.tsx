@@ -19,7 +19,6 @@ import {
   eliminarInmueble,
   eliminarValoracionInmueble,
   registrarValoracionInmueble,
-  vincularMovimientosDeEtiqueta,
 } from "../actions";
 import { EditarFicha } from "../InmuebleForm";
 import { movimientosPorInmueble } from "../datos";
@@ -51,13 +50,12 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
   const { data: inmueble } = await supabase.from("inmuebles").select("*").eq("id", id).maybeSingle();
   if (!inmueble) notFound();
 
-  const [{ data: deudas }, { data: valoraciones }, { data: etiquetas }, config, { data: cuentas }] = await Promise.all([
+  const [{ data: deudas }, { data: valoraciones }, config, { data: cuentas }] = await Promise.all([
     supabase
       .from("deudas")
       .select("id, nombre, categoria_id, capital_inicial, capital_pendiente, cuota, tipo_interes, fecha_fin, valor_residual")
       .order("nombre"),
     supabase.from("inmueble_valoraciones").select("id, fecha, valor").eq("inmueble_id", id).order("fecha", { ascending: false }),
-    supabase.from("etiquetas").select("id, nombre").order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     supabase.from("cuentas").select("id, nombre, banco_nombre, ambito, activa").order("banco_nombre"),
   ]);
@@ -182,8 +180,8 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
 
           {rendimiento.mesesConDatos === 0 ? (
             <p className="text-sm text-ink-tertiary">
-              Todavía no hay movimientos vinculados. Vincúlalos desde Movimientos («Vincular a un inmueble») o, si ya los
-              tenías con una etiqueta, de una vez desde abajo.
+              Todavía no hay movimientos vinculados. Vincúlalos desde Movimientos («Vincular a un
+              inmueble»).
             </p>
           ) : (
             <>
@@ -318,25 +316,6 @@ export default async function InmuebleDetallePage({ params }: { params: Promise<
         <section className={`${cardClass} space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-sora text-base font-semibold text-ink">Movimientos del inmueble</h2>
-            {(etiquetas ?? []).length > 0 && (
-              <form action={vincularMovimientosDeEtiqueta} className="flex flex-wrap items-center gap-2 text-[13px]">
-                <input type="hidden" name="inmueble_id" value={inmueble.id} />
-                <span className="text-ink-tertiary">Vincular los de la etiqueta</span>
-                <select name="etiqueta_id" required defaultValue="" className="rounded-btn border border-border-strong bg-field px-2 py-1 text-[13px]">
-                  <option value="" disabled>
-                    Elegir…
-                  </option>
-                  {(etiquetas ?? []).map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.nombre}
-                    </option>
-                  ))}
-                </select>
-                <button type="submit" className="font-semibold text-accent hover:underline">
-                  Vincular
-                </button>
-              </form>
-            )}
           </div>
           {movimientos.length === 0 ? (
             <p className="text-sm text-ink-tertiary">Ninguno todavía.</p>

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { reforzarRegla } from "@/lib/reglas";
-import { etiquetarPorReglas } from "@/lib/etiquetasServidor";
 import { vincularInmueblesPorCategoria } from "@/lib/inmueblesServidor";
 import { clasificarFecha, motivoRechazoCorto, nombreCuenta } from "@/lib/cuentasCerradas";
 import { cargarCuentasConCierre } from "@/lib/cuentasCerradasServidor";
@@ -94,7 +93,7 @@ export async function importarMovimientos(cuenta_id: string, filasArchivo: FilaI
   // conciliaciones y el saldo, o no entra nada. Antes eran escrituras sueltas desde aquí y
   // un fallo a mitad dejaba movimientos insertados con el saldo sin actualizar.
   // Marca de tiempo para encontrar después los movimientos que crea esta importación y
-  // ponerles las etiquetas con patrón. Se toma un segundo antes por si el reloj del servidor
+  // vincularlos a sus inmuebles. Se toma un segundo antes por si el reloj del servidor
   // de la base de datos va ligeramente por detrás del de esta función.
   const inicioImportacion = new Date(Date.now() - 1000).toISOString();
 
@@ -130,7 +129,7 @@ export async function importarMovimientos(cuenta_id: string, filasArchivo: FilaI
     saldo: number;
   };
 
-  // Etiquetas con patrón: solo a lo que acaba de entrar. Misma lógica de "mejora, no
+  // Inmuebles por categoría: solo a lo que acaba de entrar. Misma lógica de "mejora, no
   // contrato" que el aprendizaje de reglas de abajo.
   try {
     const { data: nuevos } = await supabase
@@ -139,11 +138,10 @@ export async function importarMovimientos(cuenta_id: string, filasArchivo: FilaI
       .eq("cuenta_id", cuenta_id)
       .gte("created_at", inicioImportacion)
       .throwOnError();
-    await etiquetarPorReglas(supabase, user.id, nuevos ?? []);
     // Tanda 18: las categorías ya aprendidas de un inmueble lo vinculan solo.
     await vincularInmueblesPorCategoria(supabase, nuevos ?? []);
   } catch (e) {
-    console.error("importarMovimientos: etiquetarPorReglas / inmuebles", e);
+    console.error("importarMovimientos: inmuebles", e);
   }
 
   // El aprendizaje de reglas es una mejora, no parte del contrato de la importación: los

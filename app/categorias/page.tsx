@@ -9,13 +9,6 @@ import {
   crearCategoriasSugeridas,
 } from "./actions";
 import { CategoriasClient } from "./CategoriasClient";
-import { EtiquetasGestion, type EtiquetaEnGestion } from "./EtiquetasGestion";
-import {
-  crearEtiqueta,
-  editarEtiqueta,
-  eliminarEtiqueta,
-  aplicarEtiquetaAExistentes,
-} from "../etiquetas/actions";
 import { obtenerConfiguracion } from "@/lib/configuracion";
 
 export default async function CategoriasPage() {
@@ -25,7 +18,7 @@ export default async function CategoriasPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: categorias }, config, { data: movimientos }, { data: etiquetasRaw }, { data: cuentas }] = await Promise.all([
+  const [{ data: categorias }, config, { data: movimientos }, { data: cuentas }] = await Promise.all([
     supabase
       .from("categorias")
       .select(
@@ -34,18 +27,8 @@ export default async function CategoriasPage() {
       .order("nombre"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
     leerTodas(() => supabase.from("movimientos").select("id, categoria_id, subcategoria_id")),
-    // El recuento sale agregado de la base de datos y no contando filas aquí: la tabla de
-    // unión puede pasar de las 1000 filas que devuelve una consulta normal.
-    supabase.from("etiquetas").select("id, nombre, patron, movimiento_etiquetas(count)").order("nombre"),
     supabase.from("cuentas").select("id, nombre, banco_nombre, activa").order("nombre"),
   ]);
-
-  const etiquetas: EtiquetaEnGestion[] = (etiquetasRaw ?? []).map((e) => ({
-    id: e.id,
-    nombre: e.nombre,
-    patron: e.patron,
-    usos: (e.movimiento_etiquetas as unknown as { count: number }[] | null)?.[0]?.count ?? 0,
-  }));
 
   // Cuántos movimientos usa cada categoría. Con 46 categorías es la diferencia entre poder
   // limpiarlas o no: sin este dato no hay forma de saber cuáles están muertas (auditoría de
@@ -68,15 +51,6 @@ export default async function CategoriasPage() {
       <Nav />
       <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-10">
         <h1 className="font-sora text-[26px] font-bold text-ink">Categorías</h1>
-
-        {/* Arriba y no al final: debajo de 50 categorías nadie llegaba a verla. */}
-        <EtiquetasGestion
-          etiquetas={etiquetas}
-          crearEtiqueta={crearEtiqueta}
-          editarEtiqueta={editarEtiqueta}
-          eliminarEtiqueta={eliminarEtiqueta}
-          aplicarEtiquetaAExistentes={aplicarEtiquetaAExistentes}
-        />
 
         <CategoriasClient
           categorias={categorias ?? []}
