@@ -5,7 +5,6 @@ import { CategoriaCelda } from "./CategoriaCelda";
 import { MarcarComoTraspaso } from "./MarcarComoTraspaso";
 import { TraspasoSugerido } from "./TraspasoSugerido";
 import { AsignarAInversion, type InversionOption } from "./AsignarAInversion";
-import { EtiquetasCelda, type EtiquetaOption } from "./EtiquetasCelda";
 import { RepartirEnMeses } from "./RepartirEnMeses";
 import { RepeticionCelda, type Repeticion } from "./RepeticionCelda";
 import { InmuebleCelda, type InmuebleOption } from "./InmuebleCelda";
@@ -37,8 +36,6 @@ export type MovimientoFila = {
   // están vinculados, o null si todavía no lo están.
   esAporteInversion?: boolean;
   inversionAsignada?: string | null;
-  // Tanda 15: ids de las etiquetas que lleva.
-  etiquetaIds: string[];
   // Tanda 16: meses en que se reparte en los informes (null: sin repartir).
   prorrateo_meses?: number | null;
   repeticion?: string | null;
@@ -61,10 +58,8 @@ export function MovimientosTabla({
   ordenInicial = null,
   mensajeVacio,
   inversiones,
-  etiquetas,
   inmuebles,
   actualizarInmueble,
-  alternarEtiqueta,
   actualizarProrrateo,
   actualizarRepeticion,
   actualizarCategoriaMovimiento,
@@ -83,10 +78,8 @@ export function MovimientosTabla({
   ordenInicial?: OrdenTabla;
   mensajeVacio?: string;
   inversiones: InversionOption[];
-  etiquetas: EtiquetaOption[];
   inmuebles: InmuebleOption[];
   actualizarInmueble: (movimientoId: string, inmuebleId: string | null) => Promise<void>;
-  alternarEtiqueta: (movimientoId: string, etiquetaId: string, poner: boolean) => Promise<void>;
   actualizarProrrateo: (movimientoId: string, meses: number | null) => Promise<void>;
   actualizarRepeticion?: (movimientoId: string, repeticion: Repeticion) => Promise<void>;
   actualizarCategoriaMovimiento: (formData: FormData) => void;
@@ -136,10 +129,8 @@ export function MovimientosTabla({
             categoriasOrdenadas={categoriasOrdenadas}
             formatEUR={formatEUR}
             inversiones={inversiones}
-            etiquetas={etiquetas}
             inmuebles={inmuebles}
             actualizarInmueble={actualizarInmueble}
-            alternarEtiqueta={alternarEtiqueta}
             actualizarProrrateo={actualizarProrrateo}
             actualizarRepeticion={actualizarRepeticion}
             actualizarCategoriaMovimiento={actualizarCategoriaMovimiento}
@@ -190,10 +181,8 @@ function FilaMovimiento({
   categoriasOrdenadas,
   formatEUR,
   inversiones,
-  etiquetas,
   inmuebles,
   actualizarInmueble,
-  alternarEtiqueta,
   actualizarProrrateo,
   actualizarRepeticion,
   actualizarCategoriaMovimiento,
@@ -209,10 +198,8 @@ function FilaMovimiento({
   categoriasOrdenadas: CategoriaJerarquica[];
   formatEUR: (v: number) => string;
   inversiones: InversionOption[];
-  etiquetas: EtiquetaOption[];
   inmuebles: InmuebleOption[];
   actualizarInmueble: (movimientoId: string, inmuebleId: string | null) => Promise<void>;
-  alternarEtiqueta: (movimientoId: string, etiquetaId: string, poner: boolean) => Promise<void>;
   actualizarProrrateo: (movimientoId: string, meses: number | null) => Promise<void>;
   actualizarRepeticion?: (movimientoId: string, repeticion: Repeticion) => Promise<void>;
   actualizarCategoriaMovimiento: (formData: FormData) => void;
@@ -245,12 +232,6 @@ function FilaMovimiento({
             {Number(mov.importe) < 0 ? "Aportación" : "Rescate"}
           </span>
         )}
-        <EtiquetasCelda
-          movimientoId={mov.id}
-          etiquetaIds={mov.etiquetaIds}
-          etiquetas={etiquetas}
-          alternarEtiqueta={alternarEtiqueta}
-        />
       </td>
       <td className="px-4 py-3.5">
         {/* Glosario: los traspasos y las aportaciones/rescates de inversión no se

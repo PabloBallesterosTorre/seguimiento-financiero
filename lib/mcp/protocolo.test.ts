@@ -42,7 +42,7 @@ describe("procesarMensaje", () => {
         jsonrpc: "2.0",
         id: 4,
         method: "tools/call",
-        params: { name: "buscar_movimientos", arguments: { texto: " cabify ", limite: 5.7, etiqueta: "" } },
+        params: { name: "buscar_movimientos", arguments: { texto: " cabify ", limite: 5.7 } },
       },
       ejecutar
     );

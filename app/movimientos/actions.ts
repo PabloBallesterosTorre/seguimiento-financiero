@@ -6,7 +6,6 @@ import { sugerirCategoria } from "@/lib/categorizacion";
 import { reforzarRegla } from "@/lib/reglas";
 import { registrarTraspaso } from "@/lib/traspasos";
 import { reconstruirSaldo } from "@/lib/saldos";
-import { etiquetarPorReglas } from "@/lib/etiquetasServidor";
 import { vincularInmueblesPorCategoria } from "@/lib/inmueblesServidor";
 import { mensajeParaUsuario } from "@/lib/errores";
 import { formatMoneda } from "@/lib/formato";
@@ -128,13 +127,6 @@ export async function crearMovimiento(formData: FormData): Promise<ResultadoAcci
     .single();
   if (errorAlta || !creado) return { ok: false, error: mensajeParaUsuario(errorAlta, "No se ha podido guardar el movimiento.") };
 
-  // Las etiquetas con patrón, igual que al importar. Como el aprendizaje de reglas de abajo,
-  // es una mejora: si falla, el movimiento ya está guardado.
-  try {
-    await etiquetarPorReglas(supabase, user.id, [{ id: creado.id, descripcion }]);
-  } catch (e) {
-    console.error("crearMovimiento: etiquetarPorReglas", e);
-  }
   try {
     await vincularInmueblesPorCategoria(supabase, [{ id: creado.id, categoria_id, inmueble_id }]);
   } catch (e) {

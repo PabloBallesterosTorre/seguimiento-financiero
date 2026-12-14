@@ -53,7 +53,7 @@ export async function procesarMensaje(
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "seguimiento-financiero", version: "1.0.0" },
         instructions:
-          "Datos de la app personal de seguimiento financiero del usuario. Importes en euros: negativo = gasto, positivo = ingreso. Los traspasos mueven dinero entre cuentas propias y no son gasto. Antes de filtrar o apuntar, consulta ver_catalogo para usar nombres exactos de categorías, etiquetas y cuentas.",
+          "Datos de la app personal de seguimiento financiero del usuario. Importes en euros: negativo = gasto, positivo = ingreso. Los traspasos mueven dinero entre cuentas propias y no son gasto. Antes de filtrar o apuntar, consulta ver_catalogo para usar nombres exactos de categorías y cuentas.",
       });
     }
 

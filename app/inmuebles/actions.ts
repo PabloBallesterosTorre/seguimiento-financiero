@@ -148,36 +148,3 @@ export async function eliminarValoracionInmueble(formData: FormData) {
   await sincronizarValorActual(supabase, inmuebleId);
   revalidar(inmuebleId);
 }
-
-// Atajo para lo que ya estaba organizado con etiquetas ("Piso Pablo"): vincula de una vez
-// todos los movimientos de esa etiqueta que aún no tienen inmueble. No toca los que ya
-// están vinculados a otro.
-export async function vincularMovimientosDeEtiqueta(formData: FormData) {
-  const supabase = await createClient();
-  const inmuebleId = formData.get("inmueble_id") as string;
-  const etiquetaId = formData.get("etiqueta_id") as string;
-  if (!inmuebleId || !etiquetaId) return;
-
-  const { data: propio } = await supabase.from("inmuebles").select("id").eq("id", inmuebleId).maybeSingle();
-  if (!propio) return;
-
-  const { data: filas } = await supabase
-    .from("movimiento_etiquetas")
-    .select("movimiento_id")
-    .eq("etiqueta_id", etiquetaId)
-    .throwOnError();
-  const ids = (filas ?? []).map((f) => f.movimiento_id as string);
-
-  // Por tandas: una lista de ids muy larga no cabe en la URL de PostgREST.
-  for (let i = 0; i < ids.length; i += 200) {
-    await supabase
-      .from("movimientos")
-      .update({ inmueble_id: inmuebleId })
-      .in("id", ids.slice(i, i + 200))
-      .is("inmueble_id", null)
-      .neq("tipo", "traspaso")
-      .throwOnError();
-  }
-  revalidar(inmuebleId);
-  revalidatePath("/movimientos");
-}
