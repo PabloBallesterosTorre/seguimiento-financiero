@@ -81,7 +81,6 @@ export async function crearInversion(formData: FormData): Promise<ResultadoInver
 
   revalidatePath("/inversiones");
   revalidatePath("/home");
-  revalidatePath("/planificador");
   return { ok: true };
 }
 
@@ -108,7 +107,6 @@ export async function editarInversion(formData: FormData): Promise<ResultadoInve
 
   revalidatePath("/inversiones");
   revalidatePath(`/inversiones/${id}`);
-  revalidatePath("/planificador");
   return { ok: true };
 }
 
@@ -178,7 +176,6 @@ export async function registrarValoracionInversion(formData: FormData) {
   revalidatePath("/inversiones");
   revalidatePath(`/inversiones/${id}`);
   revalidatePath("/home");
-  revalidatePath("/planificador");
 }
 
 export async function eliminarInversion(formData: FormData) {
@@ -189,7 +186,6 @@ export async function eliminarInversion(formData: FormData) {
 
   revalidatePath("/inversiones");
   revalidatePath("/home");
-  revalidatePath("/planificador");
 }
 
 // ============================================================================
@@ -228,7 +224,6 @@ async function refrescarInversion(
   revalidatePath(`/inversiones/${inversionId}`);
   revalidatePath("/home");
   revalidatePath("/informes");
-  revalidatePath("/planificador");
 }
 
 // Alta manual de una operación, para lo que no llega por extracto: una posición

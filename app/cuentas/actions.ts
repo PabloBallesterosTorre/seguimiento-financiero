@@ -114,7 +114,6 @@ export async function recalcularSaldoCuenta(formData: FormData) {
   revalidatePath("/cuentas");
   revalidatePath("/home");
   revalidatePath("/informes");
-  revalidatePath("/planificador");
 }
 
 // Estado de la cuenta: abierta o cerrada (glosario v2, mejora 2). Las cuentas no se
@@ -170,7 +169,6 @@ export async function alternarExclusionInformes(formData: FormData) {
   revalidatePath("/home");
   revalidatePath("/informes");
   revalidatePath("/prevision");
-  revalidatePath("/planificador");
   revalidatePath("/configuracion");
 }
 

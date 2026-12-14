@@ -68,7 +68,6 @@ function revalidar(id?: string) {
   revalidatePath("/inmuebles");
   if (id) revalidatePath(`/inmuebles/${id}`);
   revalidatePath("/home");
-  revalidatePath("/planificador");
 }
 
 export async function crearInmueble(formData: FormData): Promise<ResultadoActivo> {

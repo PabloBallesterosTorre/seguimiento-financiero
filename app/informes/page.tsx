@@ -419,8 +419,8 @@ export default async function InformesPage({
       <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-10">
         <div className="flex items-center justify-between">
           <h1 className="font-sora text-[26px] font-bold text-ink">Informes</h1>
-          <Link href="/planificador" className="text-[13px] font-semibold text-accent hover:underline">
-            Ver Planificador →
+          <Link href="/prevision" className="text-[13px] font-semibold text-accent hover:underline">
+            Ver Previsión →
           </Link>
         </div>
 
