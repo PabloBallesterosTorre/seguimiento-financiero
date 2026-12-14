@@ -34,6 +34,7 @@ const config: Config = {
         "accent-soft": completo("accent-soft"),
         success: rgb("success"),
         danger: rgb("danger"),
+        warning: rgb("warning"),
         forecast: rgb("forecast"),
         actual: rgb("actual"),
         capricho: rgb("capricho"),
