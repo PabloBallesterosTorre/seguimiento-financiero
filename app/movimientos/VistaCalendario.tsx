@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { leerConciliaciones } from "@/lib/conciliacionServidor";
 import { createClient } from "@/lib/supabase/server";
 import { construirCalendario, mesVecino } from "@/lib/calendario";
 import { formatMoneda } from "@/lib/formato";
@@ -22,7 +23,7 @@ export async function VistaCalendario({ mes, moneda }: { mes: string; moneda: st
   const hoy = new Date().toISOString().slice(0, 10);
   const ultimoDia = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate();
 
-  const [{ data: movimientos }, { data: previstos }, { data: conciliaciones }] = await Promise.all([
+  const [{ data: movimientos }, { data: previstos }] = await Promise.all([
     supabase
       .from("movimientos")
       .select("id, fecha, descripcion, importe, tipo")
@@ -30,14 +31,19 @@ export async function VistaCalendario({ mes, moneda }: { mes: string; moneda: st
       .lte("fecha", `${mes}-${String(ultimoDia).padStart(2, "0")}`)
       .order("fecha"),
     supabase.from("movimientos_previstos").select("*"),
-    supabase.from("previsto_conciliaciones").select("previsto_id, periodo"),
   ]);
+  const listaPrevistos = ((previstos ?? []) as MovimientoPrevisto[]).map((p) => ({
+    ...p,
+    importe_estimado: Number(p.importe_estimado),
+  }));
+  // Manuales más automáticas. El calendario va por mes natural, igual que su recuento.
+  const conciliaciones = await leerConciliaciones(supabase, listaPrevistos);
 
   const { semanas, resumen } = construirCalendario(
     mes,
     (movimientos ?? []).map((m) => ({ ...m, importe: Number(m.importe) })),
-    ((previstos ?? []) as MovimientoPrevisto[]).map((p) => ({ ...p, importe_estimado: Number(p.importe_estimado) })),
-    conciliaciones ?? [],
+    listaPrevistos,
+    conciliaciones,
     hoy
   );
 
