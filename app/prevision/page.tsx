@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
+import { leerConciliaciones } from "@/lib/conciliacionServidor";
 import {
   construirPeriodosConciliados,
   generarMeses,
@@ -57,7 +58,6 @@ export default async function PrevisionPage({
     { data: cuentas },
     { data: movimientosMes },
     { data: historicoRaw },
-    { data: conciliacionesRaw },
     config,
   ] = await Promise.all([
     supabase.from("movimientos_previstos").select("*"),
@@ -68,7 +68,6 @@ export default async function PrevisionPage({
       .eq("activa", true),
     leerTodas(() => supabase.from("movimientos").select("id, descripcion, importe, tipo, categoria_id, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", inicioMes).lt("fecha", inicioMesSiguiente)),
     leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", desde.toISOString().slice(0, 10))),
-    supabase.from("previsto_conciliaciones").select("previsto_id, periodo, movimiento_real_id"),
     user ? obtenerConfiguracion(supabase, user.id) : null,
   ]);
 
@@ -96,8 +95,6 @@ export default async function PrevisionPage({
     traspaso_grupo_id: string | null;
   }[];
 
-  const conciliaciones = conciliacionesRaw ?? [];
-
   const cuentasRemuneradas = cuentasFiltradas
     .filter((c) => c.es_remunerada && c.tipo_interes !== null)
     .map((c) => ({ id: c.id, saldo_actual: Number(c.saldo_actual), tipo_interes: Number(c.tipo_interes) }));
@@ -124,6 +121,8 @@ export default async function PrevisionPage({
     : { activo: false, diaCorte: 25, anclas: [] };
   const mesDeFecha = (fecha: string) => mesDe(fecha, opcionesMes);
   const mesActualLabel = mesDeFecha(new Date().toISOString().slice(0, 10));
+  // Manuales más automáticas (lib/conciliacionAutomatica.ts).
+  const conciliaciones = await leerConciliaciones(supabase, previstos, mesDeFecha);
   const mesEnCurso = { year: Number(mesActualLabel.slice(0, 4)), month: Number(mesActualLabel.slice(5, 7)) };
 
   // Los movimientos del mes financiero en curso, en dos versiones:
@@ -406,7 +405,27 @@ export default async function PrevisionPage({
               );
             })}
 
-            {conciliacionesDelMes.map((c) => (
+            {conciliacionesDelMes.map((c) =>
+              c.automatica ? (
+                // Automática: se calcula al leer (mismo tipo y categoría, misma cuenta e importe
+                // parecido), así que no hay nada guardado que desvincular.
+                <div key={`${c.previsto_id}:${c.periodo}:${c.movimiento_real_id}`} className="flex items-center gap-2 text-sm">
+                  <span className="w-48 truncate text-ink-secondary" title={c.previsto?.descripcion}>
+                    {c.previsto?.descripcion}
+                  </span>
+                  <span
+                    className="rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success"
+                    title="Vinculado solo: el movimiento real tiene la misma categoría, la misma cuenta y un importe parecido."
+                  >
+                    Vinculado automáticamente
+                  </span>
+                  <span className="text-xs text-ink-tertiary">
+                    {new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(
+                      new Date(`${c.periodo}T00:00:00Z`)
+                    )}
+                  </span>
+                </div>
+              ) : (
               <form
                 key={`${c.previsto_id}:${c.periodo}`}
                 action={desvincularMovimientoPrevisto}
@@ -429,7 +448,8 @@ export default async function PrevisionPage({
                   Desvincular
                 </button>
               </form>
-            ))}
+              )
+            )}
           </div>
         )}
       </main>
