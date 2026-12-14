@@ -13,6 +13,8 @@ export type ConfiguracionUsuario = {
   mes_financiero: boolean;
   dia_corte_mes: number;
   categoria_inicio_mes: string | null;
+  // Fecha desde la que cuenta la media de la previsión (no editable; ver lib/ventanaMedia).
+  inicio_media: string | null;
 };
 
 const DEFAULTS: ConfiguracionUsuario = {
@@ -25,6 +27,7 @@ const DEFAULTS: ConfiguracionUsuario = {
   mes_financiero: false,
   dia_corte_mes: 25,
   categoria_inicio_mes: null,
+  inicio_media: null,
 };
 
 // Devuelve la configuración del usuario, o los valores por defecto si todavía no
@@ -39,7 +42,7 @@ export async function obtenerConfiguracion(
   const { data, error } = await supabase
     .from("configuracion_usuario")
     .select(
-      "nombre, moneda_base, idioma, objetivo_ahorro_mensual, incluir_inversion_en_ahorro, cuentas_excluidas_informes, mes_financiero, dia_corte_mes, categoria_inicio_mes"
+      "nombre, moneda_base, idioma, objetivo_ahorro_mensual, incluir_inversion_en_ahorro, cuentas_excluidas_informes, mes_financiero, dia_corte_mes, categoria_inicio_mes, inicio_media"
     )
     .eq("usuario_id", usuarioId)
     .maybeSingle();
@@ -57,6 +60,7 @@ export async function obtenerConfiguracion(
     mes_financiero: data.mes_financiero ?? false,
     dia_corte_mes: data.dia_corte_mes ?? 25,
     categoria_inicio_mes: data.categoria_inicio_mes ?? null,
+    inicio_media: data.inicio_media ?? null,
   };
 }
 

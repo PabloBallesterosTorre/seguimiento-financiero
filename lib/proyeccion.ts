@@ -14,7 +14,9 @@
 //   las aportaciones o rescates de inversión no cuentan):
 //   · si la categoría tiene 4 movimientos o menos en el año natural, se repiten LITERALES
 //     (mismo mes, mismo importe, misma cuenta) cada año;
-//   · si tiene más, se usa la MEDIA de los últimos 12 meses, sin inflación ni subidas.
+//   · si tiene más, se usa la MEDIA de los últimos 12 meses, sin inflación ni subidas. Con
+//     fecha de inicio de la media (Pablo: la nómina del 28-08-2026), solo con los meses
+//     completos de nómina a nómina desde ella, hasta 12 (lib/ventanaMedia).
 // - "No se repite": en la categoría o en el movimiento; manda el movimiento.
 // - Importe fijado en la categoría (el bonus): ese importe, en ese mes y esa cuenta, en vez
 //   del histórico.
@@ -107,6 +109,9 @@ export type DatosProyeccion = {
   inversiones: InversionProyeccion[];
   activos: ActivoProyeccion[];
   apuntes: ApunteFuturo[];
+  // Meses completos de nómina a nómina con los que se hace la media (lib/ventanaMedia). Sin
+  // ella, la media de siempre: los 12 meses anteriores a hoy.
+  ventanaMedia?: { desde: string; hasta: string; meses: number } | null;
 };
 
 export type Cifras = {
@@ -330,11 +335,15 @@ export function proyectar(datos: DatosProyeccion): ResultadoProyeccion {
     } else {
       decisiones.push({ categoriaId, modo: "media", movimientosAnio });
       // Media de los últimos 12 meses. Una categoría con menos historia se divide por los
-      // meses que lleva existiendo, no por 12, para no quedarse corta.
+      // meses que lleva existiendo, no por 12, para no quedarse corta. Con ventana de la
+      // media, los meses completos desde la fecha de inicio: se divide por esos meses, y
+      // con saldos netos (un mes con devolución resta).
+      const vm = datos.ventanaMedia;
       const primera = movs.reduce((min, m) => (m.fecha < min ? m.fecha : min), movs[0].fecha);
-      const divisor = Math.min(12, Math.max(1, mesesEntre(primera, hoy) + 1));
+      const divisor = vm ? vm.meses : Math.min(12, Math.max(1, mesesEntre(primera, hoy) + 1));
+      const enMedia = vm ? movs.filter((m) => m.fecha >= vm.desde && m.fecha <= vm.hasta) : ventana;
       const porCuenta = new Map<string, number>();
-      for (const mov of ventana) porCuenta.set(mov.cuentaId, (porCuenta.get(mov.cuentaId) ?? 0) + mov.importe);
+      for (const mov of enMedia) porCuenta.set(mov.cuentaId, (porCuenta.get(mov.cuentaId) ?? 0) + mov.importe);
       for (const [cuentaId, total] of porCuenta) {
         const mensual = total / divisor;
         for (let i = 0; i < n; i++) sumar(cuentaId, i, mensual);

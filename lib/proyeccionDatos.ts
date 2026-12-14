@@ -6,6 +6,8 @@ import type { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
 import { valorActivo } from "@/lib/patrimonio";
 import type { Ambito, DatosProyeccion, ImporteFijo, Repeticion } from "@/lib/proyeccion";
+import { obtenerConfiguracion, obtenerOpcionesMesFinanciero } from "@/lib/configuracion";
+import { ventanaMedia } from "@/lib/ventanaMedia";
 
 type Cliente = Awaited<ReturnType<typeof createClient>>;
 
@@ -30,6 +32,7 @@ export async function leerDatosProyeccion(supabase: Cliente, hoy: string): Promi
     { data: inversiones },
     { data: activos },
     { data: previstos },
+    { data: usuario },
   ] = await Promise.all([
     supabase
       .from("cuentas")
@@ -56,12 +59,20 @@ export async function leerDatosProyeccion(supabase: Cliente, hoy: string): Promi
     supabase
       .from("movimientos_previstos")
       .select("id, descripcion, tipo, tipo_recurrencia, importe_estimado, periodicidad, fecha, cuenta_id, estado"),
+    supabase.auth.getUser(),
   ]);
+
+  // Ventana de la media: meses completos de nómina a nómina desde la fecha de inicio.
+  const config = usuario.user ? await obtenerConfiguracion(supabase, usuario.user.id) : null;
+  const ventana = config?.inicio_media
+    ? ventanaMedia(config.inicio_media, hoy, await obtenerOpcionesMesFinanciero(supabase, config))
+    : null;
 
   const previstoPorId = new Map((previstos ?? []).map((p) => [p.id as string, p]));
 
   return {
     hoy,
+    ventanaMedia: ventana,
     cuentas: (cuentas ?? []).map((c) => ({
       id: c.id,
       nombre: c.banco_nombre ? `${c.banco_nombre} — ${c.nombre}` : c.nombre,
