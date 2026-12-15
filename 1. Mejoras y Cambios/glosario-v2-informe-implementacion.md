@@ -1004,7 +1004,22 @@ Ahorro e Inversión tenían el mismo verde. Ahora:
 
 Se usan los mismos colores en el reparto y en «Cómo va el mes» (`lib/coloresApartados.ts`).
 
+### Lo pendiente en «Cómo va el mes»: solo gastos fijos (decisión de Pablo, 15-12-2026)
+
+Aplicar la media a todas las categorías restaba ≈1.683 € en la vista Todo y ≈475 € en la Personal. Pablo decidió que «Puedes gastar» solo descuente los **gastos fijos**: lo variable (hogar, compras, salud, regalos) se puede aplazar al mes siguiente.
+
+- **Regla automática, aceptada por Pablo.** Una categoría es fija si cumple dos condiciones en la ventana de la media (al menos 2 meses completos):
+  - tiene gasto todos los meses;
+  - ningún mes se separa más de un 15 % de su media.
+- **Lo pendiente** = su media − lo ya gastado en el periodo, sin bajar de 0.
+- **Qué categorías no entran:**
+  - las que tienen previsto activo o son de una deuda, que siguen por su previsto;
+  - lo marcado como «no se repite».
+- **Resultado con los datos actuales:**
+  - Personal: Gimnasio y Spotify (≈68 €).
+  - Conjunta: Internet.
+- Código: `lib/pendientePorMedia.ts`.
+
 ### Por confirmar (no implementado)
 
-- **Estimar con la media lo pendiente en «Cómo va el mes».** Efecto mientras no se haga: al quitar los previstos de Gimnasio y Spotify, esos ≈68 € ya no se restan como pendientes de «Puedes gastar».
 - **Estimar con la media los ingresos al cierre.**
