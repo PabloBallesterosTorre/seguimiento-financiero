@@ -29,6 +29,9 @@ import { proyectar, type Vista } from "@/lib/proyeccion";
 import { leerDatosProyeccion } from "@/lib/proyeccionDatos";
 import { agruparPorAnios, cifrasDeHoy, type AnioProyeccion } from "@/lib/proyeccionAnual";
 import { Prevision30Anios } from "./Prevision30Anios";
+import { categoriasConPrevisto, mediasDeGasto } from "@/lib/pendientePorMedia";
+import { ventanaMedia } from "@/lib/ventanaMedia";
+import type { Repeticion } from "@/lib/proyeccion";
 
 const HORIZONTES = [3, 6, 12];
 
@@ -67,13 +70,13 @@ export default async function PrevisionPage({
     config,
   ] = await Promise.all([
     supabase.from("movimientos_previstos").select("*"),
-    supabase.from("categorias").select("id, nombre, categoria_padre_id"),
+    supabase.from("categorias").select("id, nombre, categoria_padre_id, no_se_repite"),
     supabase
       .from("cuentas")
       .select("id, nombre, banco_nombre, saldo_actual, es_remunerada, tipo_interes")
       .eq("activa", true),
     leerTodas(() => supabase.from("movimientos").select("id, descripcion, importe, tipo, categoria_id, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", inicioMes).lt("fecha", inicioMesSiguiente)),
-    leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, tipo, importe, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", desde.toISOString().slice(0, 10))),
+    leerTodas(() => supabase.from("movimientos").select("descripcion, categoria_id, subcategoria_id, repeticion, tipo, importe, fecha, cuenta_id, traspaso_grupo_id").gte("fecha", desde.toISOString().slice(0, 10))),
     user ? obtenerConfiguracion(supabase, user.id) : null,
   ]);
 
@@ -117,6 +120,8 @@ export default async function PrevisionPage({
     (historicoRaw ?? []) as {
       descripcion: string;
       categoria_id: string | null;
+      subcategoria_id: string | null;
+      repeticion: Repeticion | null;
       tipo: string;
       importe: number;
       fecha: string;
@@ -124,7 +129,7 @@ export default async function PrevisionPage({
       traspaso_grupo_id: string | null;
     }[],
     cuentasSeleccionadas
-  ) as unknown as MovimientoHistorico[];
+  ) as unknown as (MovimientoHistorico & { subcategoria_id: string | null; repeticion: Repeticion | null })[];
   const mediaPorCategoria = mapaMediaPorCategoria(historico, categoriaEfectiva);
 
   // Mismos meses que el resto de la app: de nómina a nómina si está activado.
@@ -168,6 +173,26 @@ export default async function PrevisionPage({
       ])
   );
 
+  // Glosario v2 («siempre se prioriza la media»): el gasto de las categorías sin previsto sale
+  // de su media, la misma que la previsión a 30 años. En el mes en curso, solo lo que falta
+  // (media menos lo ya gastado, sin bajar de 0); en los siguientes, la media entera.
+  const hoyIso = hoyDate.toISOString().slice(0, 10);
+  const inicioPeriodo = rangoDeMes(mesEnCurso.year, mesEnCurso.month).desde;
+  const medias = mediasDeGasto({
+    movimientos: historico,
+    categorias: (categorias ?? []) as { id: string; categoria_padre_id: string | null; no_se_repite: boolean | null }[],
+    hoy: hoyIso,
+    ventana: config?.inicio_media ? ventanaMedia(config.inicio_media, hoyIso, opcionesMes) : null,
+    inicioPeriodo,
+    categoriasPorPrevisto: categoriasConPrevisto(
+      previstos as (MovimientoPrevisto & { subcategoria_id?: string | null })[],
+      ((deudasParaPrevistos ?? []) as DeudaParaPrevisto[]).map((d) => d.categoria_id),
+      inicioPeriodo,
+      mesActualLabel,
+      mesDeFecha
+    ),
+  });
+
   const mesesHorizonte = generarMeses(horizonte, mesEnCurso);
   const interesesPorMes = calcularInteresesPrevistos(
     cuentasRemuneradas,
@@ -202,6 +227,14 @@ export default async function PrevisionPage({
       const actual = porCategoria.get(clave) ?? { nombre, importe: 0 };
       actual.importe += signo * importeEfectivoPrevisto(p, mediaPorCategoria) * (pendientes.get(p.id) ?? 0);
       porCategoria.set(clave, actual);
+    }
+
+    const esMesEnCurso = mes.year === mesEnCurso.year && mes.month === mesEnCurso.month;
+    for (const m of medias) {
+      const importe = esMesEnCurso ? Math.max(0, m.media - m.gastado) : m.media;
+      if (importe <= 0.005) continue;
+      const nombre = `${nombreCategoria.get(m.categoria_id) ?? "Categoría"} (media)`;
+      porCategoria.set(`media:${m.categoria_id}`, { nombre, importe: -Math.round(importe * 100) / 100 });
     }
 
     const interesMes = interesesPorMes.get(`${mes.year}-${mes.month}`) ?? 0;
@@ -272,6 +305,10 @@ export default async function PrevisionPage({
         <Prevision30Anios datos={proyeccionPorVista} hoy={cifrasDeHoy(datosProyeccion)} moneda={config?.moneda_base ?? "EUR"} avisos={proyeccion.avisos} />
 
         <h2 className="pt-2 font-sora text-[18px] font-bold text-ink">Flujo de caja de los próximos meses</h2>
+        <p className="-mt-3 text-[13px] text-ink-tertiary">
+          Tus previstos y, en las categorías sin previsto, su gasto medio (marcado «media»). En el mes en
+          curso solo cuenta lo que falta para llegar a la media.
+        </p>
 
         <SelectorCuentas
           cuentas={(cuentas ?? []).map((c) => ({ id: c.id, nombre: c.nombre, banco_nombre: c.banco_nombre }))}
@@ -357,7 +394,7 @@ export default async function PrevisionPage({
               <p className="text-sm text-ink-tertiary">No hay previsiones activas para este mes.</p>
             ) : (
               <div className="space-y-3">
-                {mesActual.porCategoria.map(([clave, c]) => {
+                {mesActual.porCategoria.filter(([clave]) => !clave.startsWith("media:")).map(([clave, c]) => {
                   const real = movimientosDelMes
                     .filter((m) => (m.categoria_id ?? "__sin_categoria__") === clave)
                     .reduce((sum, m) => sum + Number(m.importe), 0);
