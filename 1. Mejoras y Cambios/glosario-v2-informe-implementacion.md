@@ -962,3 +962,49 @@ Pablo lo pidió por chat:
 - No se han tocado el gimnasio (UPGYMS IBERIA) ni la cuota de Iberia Cards.
 
 **Corrección de Pablo (15-12-2026):** Compras > Peluquería y Compras > Tintorería van a **Necesario**. Aplicado en producción.
+
+## Octava entrega (glosario v2 actualizado, 15-12-2026)
+
+### Limpieza de previstos, fase 1
+
+Antes de borrar se hizo copia de seguridad en `respaldo_previstos_20261215` (5 previstos) y `respaldo_previsto_conciliaciones_20261215` (14 conciliaciones). Ninguna inversión estaba vinculada a ellos.
+
+**Borrados (5):**
+
+| Previsto | Importe | Qué lo sustituye |
+|---|---|---|
+| Media mensual — Gimnasio | 47,00 € | La media de la categoría |
+| Media mensual — Spotify | 20,99 € | La media de la categoría |
+| Cuota Hipoteca Pablo | 591,83 € | La deuda «Hipoteca Pablo» genera la cuota sola (`lib/previstosDeDeudas`) |
+| Cuota Yamaha XMAX | 76,25 € | La deuda «Yamaha XMAX» genera la cuota sola |
+| Viaje a Perú | 2.735,94 € | Nada: estaba desfasado, el viaje ya está pagado |
+
+Las cuotas de deuda se calculan ahora desde la propia deuda en Home, Informes, Previsión, Diagnóstico y Calendario. Crear una deuda ya no crea un previsto «Cuota X».
+
+**Se quedan (22), con su motivo:**
+- **Fuera de la limpieza por orden de Pablo:** Alquiler, Nómina, Paga Extra, Hipoteca Marta, Comunidad Pablo, Comunidad Marta, Seguro Médico, Seguros Ibercaja, Aportación Común.
+- **IBI y Basuras (7 cuotas):** son anuales y no hay 12 meses de historial, así que la media no las cubre.
+- **Las 3 aportaciones a Vanguard / FTSE:** alimentan las aportaciones de inversión.
+- **Claude (22 €) e iCloud (2,99 €):** son suscripciones que no estaban en la lista de Pablo. Son candidatas a quitar, pero lo decide Pablo.
+- **Ocio (incluye día a día), 500 € de presupuesto:** el flujo de caja de Previsión depende de él. No se quita hasta que Pablo decida.
+
+### Comprobaciones
+
+- **«Compra semanal supermercado» y «Media mensual — Vivienda»** son de otro usuario, no de Pablo. No se han tocado; el glosario se equivoca con ellos.
+- **Previstos sin cuenta:** Pablo no tiene ninguno.
+- **Metas de compra:** no tienen columna de fecha. Un pago puntual futuro no puede ser todavía una meta con fecha.
+- **Categorías de deuda** (Cuota XMAX, Pago Hipoteca Pablo): ya están fuera de la media en `lib/proyeccion`.
+
+### Colores
+
+Ahorro e Inversión tenían el mismo verde. Ahora:
+- Ahorro es turquesa.
+- Inversión es morada.
+- El resto de apartados tiene otros tonos, ninguno verde ni rojo.
+
+Se usan los mismos colores en el reparto y en «Cómo va el mes» (`lib/coloresApartados.ts`).
+
+### Por confirmar (no implementado)
+
+- **Estimar con la media lo pendiente en «Cómo va el mes».** Efecto mientras no se haga: al quitar los previstos de Gimnasio y Spotify, esos ≈68 € ya no se restan como pendientes de «Puedes gastar».
+- **Estimar con la media los ingresos al cierre.**
