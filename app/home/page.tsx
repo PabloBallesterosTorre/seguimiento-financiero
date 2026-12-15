@@ -52,7 +52,7 @@ import {
   resumenApartadosHome,
 } from "@/lib/reparto";
 import { ComoVaElMes } from "./ComoVaElMes";
-import { pendientesPorMedia } from "@/lib/pendientePorMedia";
+import { etiquetasDeMeses, pendientesPorMedia } from "@/lib/pendientePorMedia";
 import { ventanaMedia } from "@/lib/ventanaMedia";
 import { AvisosPendientes } from "./AvisosPendientes";
 import { valorTuParte } from "@/lib/inmuebles";
@@ -360,8 +360,8 @@ export default async function HomePage({
   // lo pendiente sale de la misma regla que la proyección de arriba, así que las dos
   // pantallas no pueden contar distinto el mismo previsto. ----
   const bloqueDe = resolverBloques(categorias);
-  // Lo que falta por gastar de las categorías que van por media (Gimnasio, Spotify...): su
-  // media mensual menos lo ya gastado en el periodo. Las que tienen previsto activo, o son
+  // Lo que falta por pagar de los gastos FIJOS sin previsto (Gimnasio, Spotify...): su media
+  // mensual menos lo ya gastado en el periodo. Lo variable no se descuenta (lib/pendientePorMedia). Las que tienen previsto activo, o son
   // de una deuda, van por su previsto (glosario v2, 15-12-2026: nunca por los dos).
   const inicioPeriodo = rangoDeMes(mesEnCurso.year, mesEnCurso.month).desde;
   const categoriasPorPrevisto = new Set<string>();
@@ -376,11 +376,14 @@ export default async function HomePage({
   for (const d of (deudasParaPrevistos ?? []) as DeudaParaPrevisto[]) {
     if (d.categoria_id) categoriasPorPrevisto.add(d.categoria_id);
   }
+  // Sin fecha de inicio de la media no hay ventana con la que saber qué es fijo: no se estima.
+  const ventanaFijos = config?.inicio_media ? ventanaMedia(config.inicio_media, hoy, opcionesMes) : null;
   const pendientesMedia = pendientesPorMedia({
     movimientos: historicoCompleto as unknown as Parameters<typeof pendientesPorMedia>[0]["movimientos"],
     categorias,
     hoy,
-    ventana: config?.inicio_media ? ventanaMedia(config.inicio_media, hoy, opcionesMes) : null,
+    meses: ventanaFijos ? etiquetasDeMeses(mesDeFecha(ventanaFijos.desde), mesDeFecha(ventanaFijos.hasta)) : [],
+    mesDe: mesDeFecha,
     inicioPeriodo,
     categoriasPorPrevisto,
   });
