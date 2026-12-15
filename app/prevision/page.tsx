@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { esPrevistoDeDeuda, previstosDeDeudas, SELECT_DEUDA_PREVISTO, type DeudaParaPrevisto } from "@/lib/previstosDeDeudas";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
@@ -77,7 +78,13 @@ export default async function PrevisionPage({
   ]);
 
   const formatEUR = (v: number) => formatMoneda(v, config?.moneda_base ?? "EUR");
-  const previstos = (previstosRaw ?? []) as unknown as MovimientoPrevisto[];
+  // Las cuotas de las deudas salen de la propia deuda (glosario v2, limpieza de previstos).
+  const { data: deudasParaPrevistos } = await supabase.from("deudas").select(SELECT_DEUDA_PREVISTO);
+  const previstosGuardados = (previstosRaw ?? []) as unknown as MovimientoPrevisto[];
+  const previstos = [
+    ...previstosGuardados,
+    ...previstosDeDeudas((deudasParaPrevistos ?? []) as DeudaParaPrevisto[], previstosGuardados),
+  ];
   const nombreCategoria = new Map((categorias ?? []).map((c) => [c.id, c.nombre]));
 
   const idsCuentasActivas = (cuentas ?? []).map((c) => c.id);
@@ -232,7 +239,9 @@ export default async function PrevisionPage({
 
   // previstosMes ya solo trae los que tienen ocurrencias PENDIENTES, así que un semanal a
   // medio conciliar sigue apareciendo aquí con las que le quedan.
-  const previstosSinVincular = mesActual?.previstosMes ?? [];
+  // Las cuotas que salen de una deuda no están en la tabla: no se pueden vincular a mano
+  // (las vincula sola la conciliación automática).
+  const previstosSinVincular = (mesActual?.previstosMes ?? []).filter((p) => !esPrevistoDeDeuda(p.id));
 
   const cuentasQS =
     cuentasSeleccionadas.size === idsCuentasActivas.length ? "" : `&cuentas=${Array.from(cuentasSeleccionadas).join(",")}`;

@@ -14,6 +14,7 @@ const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./lib/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
@@ -35,6 +36,8 @@ const config: Config = {
         success: rgb("success"),
         danger: rgb("danger"),
         warning: rgb("warning"),
+        "apartado-ahorro": rgb("apartado-ahorro"),
+        "apartado-inversion": rgb("apartado-inversion"),
         forecast: rgb("forecast"),
         actual: rgb("actual"),
         capricho: rgb("capricho"),

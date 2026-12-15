@@ -1,6 +1,7 @@
 import { formatMonedaTabla } from "@/lib/formato";
 import type { ComoVaElMes as Datos } from "@/lib/informes";
 import type { ResumenHome } from "@/lib/reparto";
+import { coloresApartados } from "@/lib/coloresApartados";
 
 function fechaCorta(iso: string) {
   return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" }).format(
@@ -128,6 +129,8 @@ function indicadorMejora(diferencia: number | null) {
 }
 
 function BloqueApartados({ resumen, moneda }: { resumen: ResumenHome; moneda: string }) {
+  // El mismo color de cada apartado que en la gráfica del Reparto.
+  const paleta = coloresApartados(resumen.lineas);
   return (
     <div className="mt-3 border-b border-border pb-5">
       <p className="text-[13px] text-ink-secondary">Puedes gastar</p>
@@ -142,7 +145,7 @@ function BloqueApartados({ resumen, moneda }: { resumen: ResumenHome; moneda: st
 
       {resumen.lineas.length > 0 && (
         <ul className="mt-4 space-y-1.5 text-[13px]">
-          {resumen.lineas.map((l) => {
+          {resumen.lineas.map((l, i) => {
             const enCero = Math.abs(l.diferencia) < 0.005;
             const color = enCero
               ? "text-ink"
@@ -160,7 +163,10 @@ function BloqueApartados({ resumen, moneda }: { resumen: ResumenHome; moneda: st
                   : "te has pasado";
             return (
               <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-ink-secondary">{l.nombre}</span>
+                <span className="flex items-center gap-1.5 text-ink-secondary">
+                  <span className={`inline-block h-2 w-2 rounded-sm ${paleta[i]}`} />
+                  {l.nombre}
+                </span>
                 <span className={`tabular-nums font-semibold ${color}`}>
                   {!enCero && (l.diferencia > 0 ? "+" : "−")}
                   {formatMonedaTabla(Math.abs(l.diferencia), moneda)}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { previstosDeDeudas, SELECT_DEUDA_PREVISTO, type DeudaParaPrevisto } from "@/lib/previstosDeDeudas";
 import { Nav } from "@/components/Nav";
 import { prorratear } from "@/lib/prorrateo";
 import { createClient } from "@/lib/supabase/server";
@@ -213,7 +214,13 @@ export default async function HomePage({
     .filter((c) => c.es_remunerada && c.tipo_interes !== null)
     .map((c) => ({ id: c.id, saldo_actual: Number(c.saldo_actual), tipo_interes: Number(c.tipo_interes) }));
 
-  const previstos = (previstosRaw ?? []) as unknown as MovimientoPrevisto[];
+  // Las cuotas de las deudas salen de la propia deuda (glosario v2, limpieza de previstos).
+  const { data: deudasParaPrevistos } = await supabase.from("deudas").select(SELECT_DEUDA_PREVISTO);
+  const previstosGuardados = (previstosRaw ?? []) as unknown as MovimientoPrevisto[];
+  const previstos = [
+    ...previstosGuardados,
+    ...previstosDeDeudas((deudasParaPrevistos ?? []) as DeudaParaPrevisto[], previstosGuardados),
+  ];
   const categorias = (categoriasRaw ?? []) as (CategoriaInfo & CategoriaConBloque)[];
   const categoriaPadreId = new Map(categorias.map((c) => [c.id, c.categoria_padre_id]));
   const categoriaEfectiva = (id: string) => categoriaPadreId.get(id) ?? id;
