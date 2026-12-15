@@ -171,14 +171,14 @@ function indiceDeFecha(hoy: string, fecha: string): number {
   return Math.max(0, b.y * 12 + b.m - (a.y * 12 + a.m) - 1);
 }
 
-function mesesEntre(desde: string, hasta: string): number {
+export function mesesEntre(desde: string, hasta: string): number {
   const a = mesDe(desde);
   const b = mesDe(hasta);
   return b.y * 12 + b.m - (a.y * 12 + a.m);
 }
 
 // Fecha de hace 12 meses: la ventana de la media son los 12 meses anteriores a hoy.
-function haceUnAnio(hoy: string): string {
+export function haceUnAnio(hoy: string): string {
   return `${Number(hoy.slice(0, 4)) - 1}${hoy.slice(4)}`;
 }
 
