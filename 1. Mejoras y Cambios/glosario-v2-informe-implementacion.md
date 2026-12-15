@@ -1023,3 +1023,23 @@ Aplicar la media a todas las categorías restaba ≈1.683 € en la vista Todo y
 ### Por confirmar (no implementado)
 
 - **Estimar con la media los ingresos al cierre.**
+
+### Limpieza de previstos, fase 1 (continuación, 15-12-2026)
+
+A petición de Pablo se han quitado dos previstos más. Antes se hizo copia de seguridad en `respaldo_previstos_ocio_icloud_20261215` y `respaldo_conc_ocio_icloud_20261215`.
+
+| Previsto | Importe | Qué lo sustituye |
+|---|---|---|
+| iCloud | 2,99 €/mes | Es gasto fijo: lo descuenta sola la regla de gastos fijos de «Cómo va el mes», y la previsión a 30 años lo coge de la media |
+| Ocio (incluye día a día) | 500 €/mes, presupuesto | La media de cada categoría sin previsto (ver abajo) |
+
+**Cambio de código previo:** el flujo de caja de Previsión usaba solo previstos, y el presupuesto de Ocio era lo único que estimaba ahí el gasto variable.
+- Ahora las categorías sin previsto se estiman con su media de gasto, la misma que la previsión a 30 años. En el mes en curso solo cuenta lo que falta hasta la media.
+- Con los datos actuales salen unos 610 €/mes en total. Unos 268 € son de Ocio (discoteca y restaurantes).
+- Código: `mediasDeGasto` y `categoriasConPrevisto` en `lib/pendientePorMedia.ts`.
+
+**Se queda el previsto de Claude (22 €).** La categoría IA tuvo dos cobros de 149,99 € antes de pasar a 22 €. Mientras esos meses sigan en la ventana de la media, la regla no la ve como gasto fijo, y sin previsto «Puedes gastar» dejaría de descontarla.
+
+**Compras entera «no se repite»:** Pablo lo marcó desde la app y lo confirma. Se le avisó de que también saca de la previsión Alimentación, Salud, Peluquería y Tintorería.
+
+Quedan 20 previstos de Pablo.
