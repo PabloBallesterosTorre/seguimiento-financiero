@@ -1020,9 +1020,20 @@ Aplicar la media a todas las categorías restaba ≈1.683 € en la vista Todo y
   - Conjunta: Internet.
 - Código: `lib/pendientePorMedia.ts`.
 
-### Por confirmar (no implementado)
+### Ingresos al cierre con la media: descartado de momento (decisión de Pablo, 15-12-2026)
 
-- **Estimar con la media los ingresos al cierre.**
+La propuesta era estimar lo que falta por entrar en las categorías de ingreso sin previsto como su media menos lo ya entrado. **Descartado de momento**, por tres motivos:
+- **No aporta casi nada.** Nómina, Alquiler y Paga Extra tienen previsto. Las dietas (Viaje Trabajo) son lo único que se estimaría, y este mes ya superan su media. Los intereses ya se calculan aparte.
+- **Inflaría los ingresos en la vista Personal.** Muchos gastos de ocio se pagan desde la cuenta Común y las devoluciones llegan a la Personal (por ejemplo, la transferencia de 250 € de Discoteca del 20-09). En esa vista, Ocio y Restaurantes salen en neto positivo más de la mitad de los meses, y la media daría por hecho unos 97 €/mes de ingreso que no es real.
+- **Nómina y Alquiler deben seguir con su previsto.** Con la media, un cambio de sueldo o el fin del alquiler tardarían meses en notarse.
+
+«Puedes gastar» no cambia: solo cuenta lo ya entrado. La previsión a 30 años ya usa la media de ingresos.
+
+### Préstamo a Marta (15-12-2026)
+
+Las dos transferencias de 500 € de Marta en Efectivo (25-06 y 23-09) son devoluciones de un préstamo, y las dos retiradas en cajero de 500 € (22-06 y 30-07) son el préstamo, según Pablo. Las cuatro se marcan como «no se repite». Copia de seguridad: `respaldo_repeticion_marta_20261215`.
+
+Con esto no queda nada pendiente del glosario v2 actualizado.
 
 ### Limpieza de previstos, fase 1 (continuación, 15-12-2026)
 
