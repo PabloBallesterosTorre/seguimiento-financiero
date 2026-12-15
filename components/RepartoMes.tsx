@@ -1,9 +1,8 @@
 import Link from "next/link";
+import { coloresApartados } from "@/lib/coloresApartados";
 import { formatMoneda } from "@/lib/formato";
 import type { Apartado, RepartoApartados } from "@/lib/reparto";
 
-const COLORES = ["bg-accent", "bg-forecast", "bg-capricho", "bg-success", "bg-ink-tertiary", "bg-danger"];
-const COLOR_AHORRO = "bg-success";
 
 export type DatosRepartoMes = {
   etiquetaMes: string;
@@ -54,7 +53,8 @@ function Fila({ titulo, detalle, children }: { titulo: string; detalle: string; 
 // cumple (eso queda para los informes).
 export function RepartoMes({ moneda, etiquetaMes, descripcionMes, apartados, hastaHoy, cierre }: DatosRepartoMes & { moneda: string }) {
   const formatEUR = (v: number) => formatMoneda(v, moneda);
-  const color = (i: number, tipo: string) => (tipo === "ahorro" ? COLOR_AHORRO : COLORES[i % COLORES.length]);
+  const paleta = coloresApartados(apartados);
+  const color = (i: number, _tipo?: string) => paleta[i];
   const haySinApartado = Math.abs(hastaHoy.sinApartado) >= 0.5 || Math.abs(cierre.sinApartado) >= 0.5;
   const ahorro = apartados.find((a) => a.tipo === "ahorro");
   const objetivoAhorro = ahorro ? (cierre.ingresos * ahorro.porcentaje) / 100 : null;

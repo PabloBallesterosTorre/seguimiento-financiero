@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { previstosDeDeudas, SELECT_DEUDA_PREVISTO, type DeudaParaPrevisto } from "@/lib/previstosDeDeudas";
 import { leerConciliaciones } from "@/lib/conciliacionServidor";
 import { createClient } from "@/lib/supabase/server";
 import { construirCalendario, mesVecino } from "@/lib/calendario";
@@ -23,7 +24,7 @@ export async function VistaCalendario({ mes, moneda }: { mes: string; moneda: st
   const hoy = new Date().toISOString().slice(0, 10);
   const ultimoDia = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate();
 
-  const [{ data: movimientos }, { data: previstos }] = await Promise.all([
+  const [{ data: movimientos }, { data: previstos }, { data: deudasParaPrevistos }] = await Promise.all([
     supabase
       .from("movimientos")
       .select("id, fecha, descripcion, importe, tipo")
@@ -31,11 +32,14 @@ export async function VistaCalendario({ mes, moneda }: { mes: string; moneda: st
       .lte("fecha", `${mes}-${String(ultimoDia).padStart(2, "0")}`)
       .order("fecha"),
     supabase.from("movimientos_previstos").select("*"),
+    supabase.from("deudas").select(SELECT_DEUDA_PREVISTO),
   ]);
-  const listaPrevistos = ((previstos ?? []) as MovimientoPrevisto[]).map((p) => ({
+  const guardados = ((previstos ?? []) as MovimientoPrevisto[]).map((p) => ({
     ...p,
     importe_estimado: Number(p.importe_estimado),
   }));
+  // Las cuotas de las deudas salen de la propia deuda (glosario v2, limpieza de previstos).
+  const listaPrevistos = [...guardados, ...previstosDeDeudas((deudasParaPrevistos ?? []) as DeudaParaPrevisto[], guardados)];
   // Manuales más automáticas. El calendario va por mes natural, igual que su recuento.
   const conciliaciones = await leerConciliaciones(supabase, listaPrevistos);
 

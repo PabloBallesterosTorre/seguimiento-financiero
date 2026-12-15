@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { previstosDeDeudas, SELECT_DEUDA_PREVISTO, type DeudaParaPrevisto } from "@/lib/previstosDeDeudas";
 import { Nav } from "@/components/Nav";
 import { createClient } from "@/lib/supabase/server";
 import { leerTodas } from "@/lib/supabase/leerTodas";
@@ -35,7 +36,13 @@ export default async function DiagnosticoPrevisionPage({
       user ? obtenerConfiguracion(supabase, user.id) : null,
     ]);
 
-  const previstos = (previstosRaw ?? []) as unknown as MovimientoPrevisto[];
+  // Las cuotas de las deudas salen de la propia deuda (glosario v2, limpieza de previstos).
+  const { data: deudasParaPrevistos } = await supabase.from("deudas").select(SELECT_DEUDA_PREVISTO);
+  const previstosGuardados = (previstosRaw ?? []) as unknown as MovimientoPrevisto[];
+  const previstos = [
+    ...previstosGuardados,
+    ...previstosDeDeudas((deudasParaPrevistos ?? []) as DeudaParaPrevisto[], previstosGuardados),
+  ];
   const categorias = (categoriasRaw ?? []) as CategoriaInfo[];
   const mesesHorizonte = generarMeses(horizonte);
 
