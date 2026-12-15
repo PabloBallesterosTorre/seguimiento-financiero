@@ -52,7 +52,7 @@ import {
   resumenApartadosHome,
 } from "@/lib/reparto";
 import { ComoVaElMes } from "./ComoVaElMes";
-import { etiquetasDeMeses, pendientesPorMedia } from "@/lib/pendientePorMedia";
+import { categoriasConPrevisto, etiquetasDeMeses, pendientesPorMedia } from "@/lib/pendientePorMedia";
 import { ventanaMedia } from "@/lib/ventanaMedia";
 import { AvisosPendientes } from "./AvisosPendientes";
 import { valorTuParte } from "@/lib/inmuebles";
@@ -364,18 +364,13 @@ export default async function HomePage({
   // mensual menos lo ya gastado en el periodo. Lo variable no se descuenta (lib/pendientePorMedia). Las que tienen previsto activo, o son
   // de una deuda, van por su previsto (glosario v2, 15-12-2026: nunca por los dos).
   const inicioPeriodo = rangoDeMes(mesEnCurso.year, mesEnCurso.month).desde;
-  const categoriasPorPrevisto = new Set<string>();
-  for (const p of previstos) {
-    if (p.tipo !== "gasto" || p.estado !== "activo") continue;
-    if (p.fecha_fin && p.fecha_fin < inicioPeriodo) continue;
-    if (p.tipo_recurrencia === "unica_vez" && (!p.fecha || mesDeFecha(p.fecha) !== mesActualLabel)) continue;
-    const sub = (p as { subcategoria_id?: string | null }).subcategoria_id;
-    if (sub) categoriasPorPrevisto.add(sub);
-    else if (p.categoria_id) categoriasPorPrevisto.add(p.categoria_id);
-  }
-  for (const d of (deudasParaPrevistos ?? []) as DeudaParaPrevisto[]) {
-    if (d.categoria_id) categoriasPorPrevisto.add(d.categoria_id);
-  }
+  const categoriasPorPrevisto = categoriasConPrevisto(
+    previstos,
+    ((deudasParaPrevistos ?? []) as DeudaParaPrevisto[]).map((d) => d.categoria_id),
+    inicioPeriodo,
+    mesActualLabel,
+    mesDeFecha
+  );
   // Sin fecha de inicio de la media no hay ventana con la que saber qué es fijo: no se estima.
   const ventanaFijos = config?.inicio_media ? ventanaMedia(config.inicio_media, hoy, opcionesMes) : null;
   const pendientesMedia = pendientesPorMedia({

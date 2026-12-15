@@ -8,7 +8,7 @@
 //
 // Una categoría va por media o por previsto, nunca por los dos: si tiene un previsto activo o
 // es la de una deuda, manda el previsto. Tampoco entra lo marcado como «no se repite».
-import { seRepite, type Repeticion } from "@/lib/proyeccion";
+import { haceUnAnio, mesesEntre, seRepite, UMBRAL_LITERAL, type Repeticion } from "@/lib/proyeccion";
 import type { ApunteReparto } from "@/lib/regla503020";
 
 export const TOLERANCIA_GASTO_FIJO = 0.15;
@@ -95,4 +95,87 @@ export function pendientesPorMedia(args: {
     resultado.push({ categoria_id, importe: -pendiente, media: Math.round(media * 100) / 100, gastado });
   }
   return resultado;
+}
+
+// Qué categorías van por previsto: las de un previsto de gasto activo que sigue vigente en el
+// periodo (los de una sola vez, solo en su mes) y las de las deudas.
+export function categoriasConPrevisto(
+  previstos: {
+    tipo: string;
+    estado: string;
+    categoria_id: string | null;
+    subcategoria_id?: string | null;
+    fecha_fin: string | null;
+    tipo_recurrencia: string;
+    fecha: string | null;
+  }[],
+  categoriasDeuda: (string | null)[],
+  inicioPeriodo: string,
+  mesActual: string,
+  mesDe: (fecha: string) => string
+): Set<string> {
+  const res = new Set<string>();
+  for (const p of previstos) {
+    if (p.tipo !== "gasto" || p.estado !== "activo") continue;
+    if (p.fecha_fin && p.fecha_fin < inicioPeriodo) continue;
+    if (p.tipo_recurrencia === "unica_vez" && (!p.fecha || mesDe(p.fecha) !== mesActual)) continue;
+    const clave = p.subcategoria_id ?? p.categoria_id;
+    if (clave) res.add(clave);
+  }
+  for (const c of categoriasDeuda) if (c) res.add(c);
+  return res;
+}
+
+export type MediaDeGasto = { categoria_id: string; media: number; gastado: number };
+
+// Glosario v2 («siempre se prioriza la media»): para el flujo de caja de Previsión, la media
+// mensual de gasto de cada categoría que no va por previsto, con la misma regla que la
+// previsión a 30 años (lib/proyeccion): por subcategoría, solo lo que se repite, con más de
+// UMBRAL_LITERAL movimientos en el año, en la ventana de la media y con saldos netos. Lleva
+// también lo ya gastado en el periodo en curso, para estimar lo que falta en ese mes. Solo
+// gastos: los ingresos al cierre con la media siguen por confirmar.
+export function mediasDeGasto(args: {
+  movimientos: MovimientoParaMedia[];
+  categorias: CategoriaParaMedia[];
+  hoy: string;
+  ventana: { desde: string; hasta: string; meses: number } | null;
+  inicioPeriodo: string;
+  categoriasPorPrevisto: ReadonlySet<string>;
+}): MediaDeGasto[] {
+  const { hoy, ventana, inicioPeriodo, categoriasPorPrevisto } = args;
+  const cats = new Map(
+    args.categorias.map((c) => [c.id, { noSeRepite: Boolean(c.no_se_repite), padreId: c.categoria_padre_id }])
+  );
+  const porPrevisto = (id: string) => {
+    if (categoriasPorPrevisto.has(id)) return true;
+    const padre = cats.get(id)?.padreId;
+    return Boolean(padre && categoriasPorPrevisto.has(padre));
+  };
+  const base = new Map<string, MovimientoParaMedia[]>();
+  for (const m of args.movimientos) {
+    if (m.tipo !== "ingreso" && m.tipo !== "gasto") continue;
+    if (m.fecha > hoy) continue;
+    const clave = m.subcategoria_id ?? m.categoria_id;
+    if (!clave || porPrevisto(clave)) continue;
+    if (!seRepite(m.repeticion ?? "categoria", cats.get(clave), cats)) continue;
+    if (!base.has(clave)) base.set(clave, []);
+    base.get(clave)!.push(m);
+  }
+  const anio = Number(hoy.slice(0, 4));
+  const inicioVentana = haceUnAnio(hoy);
+  const res: MediaDeGasto[] = [];
+  for (const [categoria_id, movs] of base) {
+    const enAnio = (y: number) => movs.filter((m) => Number(m.fecha.slice(0, 4)) === y).length;
+    if (Math.max(enAnio(anio), enAnio(anio - 1)) <= UMBRAL_LITERAL) continue;
+    const primera = movs.reduce((min, m) => (m.fecha < min ? m.fecha : min), movs[0].fecha);
+    const divisor = ventana ? ventana.meses : Math.min(12, Math.max(1, mesesEntre(primera, hoy) + 1));
+    const enMedia = ventana
+      ? movs.filter((m) => m.fecha >= ventana.desde && m.fecha <= ventana.hasta)
+      : movs.filter((m) => m.fecha > inicioVentana);
+    const media = -enMedia.reduce((s, m) => s + m.importe, 0) / divisor;
+    if (media <= 0.005) continue;
+    const neto = movs.filter((m) => m.fecha >= inicioPeriodo).reduce((s, m) => s + m.importe, 0);
+    res.push({ categoria_id, media: Math.round(media * 100) / 100, gastado: Math.max(0, -neto) });
+  }
+  return res;
 }

@@ -67,3 +67,63 @@ describe("pendientesPorMedia (solo gastos fijos)", () => {
     expect(etiquetasDeMeses("2026-11", "2027-02")).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
   });
 });
+
+import { categoriasConPrevisto, mediasDeGasto } from "./pendientePorMedia";
+
+describe("mediasDeGasto", () => {
+  const ventana = { desde: "2026-08-28", hasta: "2026-11-25", meses: 3 };
+  const fechas = ["2026-09-02", "2026-09-20", "2026-10-02", "2026-10-20", "2026-11-02", "2026-11-20"];
+  const base = {
+    categorias: [
+      { id: "ocio", categoria_padre_id: null },
+      { id: "compras", categoria_padre_id: null, no_se_repite: true },
+      { id: "hogar", categoria_padre_id: "compras" },
+    ],
+    hoy: "2026-12-15",
+    ventana,
+    inicioPeriodo: "2026-11-26",
+    categoriasPorPrevisto: new Set<string>(),
+  };
+
+  it("da la media de lo variable y lo ya gastado; fuera lo que no se repite y lo que va por previsto", () => {
+    const movimientos = [
+      ...fechas.map((f) => g(f, -50, "ocio")),
+      g("2026-12-01", -30, "ocio"),
+      ...fechas.map((f) => g(f, -100, "compras", { subcategoria_id: "hogar" })),
+      ...fechas.map((f) => g(f, -10, "gim")),
+    ];
+    expect(mediasDeGasto({ ...base, movimientos, categoriasPorPrevisto: new Set(["gim"]) })).toEqual([
+      { categoria_id: "ocio", media: 100, gastado: 30 },
+    ]);
+  });
+});
+
+describe("categoriasConPrevisto", () => {
+  const p = (extra: Record<string, unknown>) => ({
+    tipo: "gasto",
+    estado: "activo",
+    categoria_id: "a",
+    fecha_fin: null,
+    tipo_recurrencia: "recurrente",
+    fecha: null,
+    ...extra,
+  });
+  it("cuenta los vigentes, los de una vez de este mes y las deudas", () => {
+    const r = categoriasConPrevisto(
+      [
+        p({}),
+        p({ categoria_id: "b", fecha_fin: "2026-01-01" }),
+        p({ categoria_id: "c", tipo_recurrencia: "unica_vez", fecha: "2027-03-01" }),
+        p({ categoria_id: "d", tipo_recurrencia: "unica_vez", fecha: "2026-12-10" }),
+        p({ categoria_id: "e", estado: "pausado" }),
+        p({ categoria_id: "f", tipo: "ingreso" }),
+        p({ categoria_id: "g", subcategoria_id: "g1" }),
+      ],
+      ["deuda", null],
+      "2026-11-26",
+      "2026-12",
+      (f) => f.slice(0, 7)
+    );
+    expect([...r].sort()).toEqual(["a", "d", "deuda", "g1"]);
+  });
+});
