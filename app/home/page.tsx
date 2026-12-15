@@ -52,6 +52,8 @@ import {
   resumenApartadosHome,
 } from "@/lib/reparto";
 import { ComoVaElMes } from "./ComoVaElMes";
+import { etiquetasDeMeses, pendientesPorMedia } from "@/lib/pendientePorMedia";
+import { ventanaMedia } from "@/lib/ventanaMedia";
 import { AvisosPendientes } from "./AvisosPendientes";
 import { valorTuParte } from "@/lib/inmuebles";
 
@@ -101,8 +103,8 @@ export default async function HomePage({
       .select("id, capital_inicial, capital_pendiente, cuota, tipo_interes, valor_residual, fecha_inicio, ambito"),
     supabase.from("amortizaciones_extra").select("deuda_id, fecha, importe, tipo_reduccion").eq("aplicado", true),
     supabase.from("movimientos_previstos").select("*"),
-    supabase.from("categorias").select("id, nombre, categoria_padre_id, es_categoria_inversion, bloque"),
-    leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, categoria_id, tipo, importe, fecha, descripcion, traspaso_grupo_id, prorrateo_meses")),
+    supabase.from("categorias").select("id, nombre, categoria_padre_id, es_categoria_inversion, bloque, no_se_repite"),
+    leerTodas(() => supabase.from("movimientos").select("id, cuenta_id, categoria_id, subcategoria_id, repeticion, tipo, importe, fecha, descripcion, traspaso_grupo_id, prorrateo_meses")),
     supabase.from("inversion_valoraciones").select("inversion_id, fecha, valor"),
     supabase.from("inversion_operaciones").select("movimiento_id").not("movimiento_id", "is", null),
     user ? obtenerConfiguracion(supabase, user.id) : null,
@@ -358,6 +360,33 @@ export default async function HomePage({
   // lo pendiente sale de la misma regla que la proyección de arriba, así que las dos
   // pantallas no pueden contar distinto el mismo previsto. ----
   const bloqueDe = resolverBloques(categorias);
+  // Lo que falta por pagar de los gastos FIJOS sin previsto (Gimnasio, Spotify...): su media
+  // mensual menos lo ya gastado en el periodo. Lo variable no se descuenta (lib/pendientePorMedia). Las que tienen previsto activo, o son
+  // de una deuda, van por su previsto (glosario v2, 15-12-2026: nunca por los dos).
+  const inicioPeriodo = rangoDeMes(mesEnCurso.year, mesEnCurso.month).desde;
+  const categoriasPorPrevisto = new Set<string>();
+  for (const p of previstos) {
+    if (p.tipo !== "gasto" || p.estado !== "activo") continue;
+    if (p.fecha_fin && p.fecha_fin < inicioPeriodo) continue;
+    if (p.tipo_recurrencia === "unica_vez" && (!p.fecha || mesDeFecha(p.fecha) !== mesActualLabel)) continue;
+    const sub = (p as { subcategoria_id?: string | null }).subcategoria_id;
+    if (sub) categoriasPorPrevisto.add(sub);
+    else if (p.categoria_id) categoriasPorPrevisto.add(p.categoria_id);
+  }
+  for (const d of (deudasParaPrevistos ?? []) as DeudaParaPrevisto[]) {
+    if (d.categoria_id) categoriasPorPrevisto.add(d.categoria_id);
+  }
+  // Sin fecha de inicio de la media no hay ventana con la que saber qué es fijo: no se estima.
+  const ventanaFijos = config?.inicio_media ? ventanaMedia(config.inicio_media, hoy, opcionesMes) : null;
+  const pendientesMedia = pendientesPorMedia({
+    movimientos: historicoCompleto as unknown as Parameters<typeof pendientesPorMedia>[0]["movimientos"],
+    categorias,
+    hoy,
+    meses: ventanaFijos ? etiquetasDeMeses(mesDeFecha(ventanaFijos.desde), mesDeFecha(ventanaFijos.hasta)) : [],
+    mesDe: mesDeFecha,
+    inicioPeriodo,
+    categoriasPorPrevisto,
+  });
   // Con los prorrateos repartidos (tanda 16): el seguro anual cuenta su doceava parte en
   // el mes, no entero el mes en que se pagó.
   const repartoHastaHoy = repartir(
@@ -367,12 +396,15 @@ export default async function HomePage({
   const repartoCierre = sumarRepartos(
     repartoHastaHoy,
     repartir(
-      apuntesPendientesDelMes(previstos, mesEnCurso.year, mesEnCurso.month, {
-        conciliacionesPorMes,
-        categoriasConMovimiento,
-        rangoDe: rangoDeMes,
-        mediaPorCategoria,
-      }),
+      [
+        ...apuntesPendientesDelMes(previstos, mesEnCurso.year, mesEnCurso.month, {
+          conciliacionesPorMes,
+          categoriasConMovimiento,
+          rangoDe: rangoDeMes,
+          mediaPorCategoria,
+        }),
+        ...pendientesMedia,
+      ],
       bloqueDe,
       interesesPorMes.get(`${mesEnCurso.year}-${mesEnCurso.month}`) ?? 0
     )
@@ -390,12 +422,15 @@ export default async function HomePage({
         caprichos
       )
     ).filter((m) => mesDeFecha(m.fecha) === mesActualLabel && m.fecha <= hoy);
-    const pendientes = apuntesPendientesDelMes(previstos, mesEnCurso.year, mesEnCurso.month, {
-      conciliacionesPorMes,
-      categoriasConMovimiento,
-      rangoDe: rangoDeMes,
-      mediaPorCategoria,
-    });
+    const pendientes = [
+      ...apuntesPendientesDelMes(previstos, mesEnCurso.year, mesEnCurso.month, {
+        conciliacionesPorMes,
+        categoriasConMovimiento,
+        rangoDe: rangoDeMes,
+        mediaPorCategoria,
+      }),
+      ...pendientesMedia,
+    ];
     // Saldos netos por categoría en todo el periodo: el cierre se calcula con lo real y lo
     // pendiente juntos, no sumando dos repartos (si no, cada parte se netearía por su lado).
     const hastaHoy = repartirPorApartados(reales, reparto.apartados, apartadoDe, caprichos);

@@ -140,7 +140,8 @@ function BloqueApartados({ resumen, moneda }: { resumen: ResumenHome; moneda: st
       <p className="mt-2 text-[13px] text-ink-tertiary">
         hasta la nómina, contando solo los ingresos que ya han entrado: lo que sobra en tus apartados
         de gasto que no son lo necesario, sin pasar de lo que queda tras pagar lo pendiente y cumplir
-        el ahorro y la inversión.
+        el ahorro y la inversión. Lo pendiente son tus previstos y los gastos fijos sin previsto
+        (los que se repiten cada mes por casi el mismo importe). Lo variable no se descuenta.
       </p>
 
       {resumen.lineas.length > 0 && (
